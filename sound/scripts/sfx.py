@@ -759,7 +759,8 @@ def main() -> int:
         if a.cmd == "inspect":
             return cmd_inspect(a)
     except OSError as e:
-        hint = " — try: python .agents/skills/sound/scripts/clash_freesound.py --fix" if a.cmd in ("freesound", "search") else ""
+        hint = (" — try the offline catalogs (search --offline / kit / wyzowl) or openverse;"
+                " if you need a proxy, set HTTPS_PROXY before running") if a.cmd in ("freesound", "search", "archive", "openverse", "get") else ""
         sys.exit(f"network error: {getattr(e, 'reason', e)}{hint}")
     return 0
 

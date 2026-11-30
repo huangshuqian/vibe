@@ -59,4 +59,4 @@ python .agents/skills/sound/scripts/sfx.py inspect downloads/sfx/*.wav downloads
 3. **读懂 Freesound 信号**：优先选**高下载量 + 评分人数多**的条目（`★4.4(380)` 远强于 `★4.9(6)`）；重点看描述里的拾音设备/真实音源（剔除 `built-in mic`、`made with my mouth` 等低质描述）。
 4. **下载后必测 `inspect`**：别信标题里的 "short thud"——用 `sfx.py inspect` 核对 `dur`、`lead_sil`（前导静音）和 `active_end`（真实尾音位置），确认尾巴不会拖过下一镜切点。
 5. **与 `music-graphic-video` 衔接**：选定后写入 `storyboard/<合成名>/sfx.csv` 并交由 `prep_sfx.py` 统一归一化到 `-6.0 dBFS` / 48 kHz WAV；如需按 `wyzowl` 的 `sync@t` 对齐画面击打帧，提前 `round(sync_at * fps)` 帧触发音效。
-6. **网络排障**：若仅 Freesound 超时，可先用 `--offline` / `wz:` / `openverse`，或运行 `python .agents/skills/sound/scripts/clash_freesound.py --fix`（详见 [references/local-setup.md](references/local-setup.md)）。
+6. **网络排障**：若 Freesound 超时，先改用 `--offline` / `wz:` / `openverse`。需要代理时由用户自己设置 `HTTPS_PROXY` 环境变量（脚本用 Python 标准库，会自动读取）；不要替用户改动本机代理或网络配置。
