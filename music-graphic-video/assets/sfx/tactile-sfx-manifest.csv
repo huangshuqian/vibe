@@ -1,0 +1,6 @@
+name,src,max_len,fade_out,license,source_url,author,note,passthrough
+sfx_marker,sfx_marker.wav,0.32,0.05,CC0,https://freesound.org/s/428338/,Freesound CC0 (fs:428338),Underlining Stroke on Paper (↓2155 ★4.7/26)：粗记号笔扫纸,true
+sfx_pen_scratch,sfx_pen_scratch.wav,0.30,0.05,CC0,https://freesound.org/s/211247/,Freesound CC0 (fs:211247),Scribble (↓10379 ★4.7/102)：红笔疾划/打叉,true
+sfx_paper_snap,sfx_paper_snap.wav,0.36,0.06,CC0,https://freesound.org/s/429724/,Freesound CC0 (fs:429724),book_page.wav (↓2496 ★4.6/41)：便签弹出/纸张脆翻,true
+sfx_stamp_thud,sfx_stamp_thud.wav,0.36,0.06,CC0,https://freesound.org/s/470710/,Freesound CC0 (fs:470710),traditional stamp.wav (↓10540 ★4.9/94)：重印章闷砸,true
+sfx_typewriter,sfx_typewriter.wav,0.16,0.03,CC0,https://freesound.org/s/360602/,Freesound CC0 (fs:360602),Typewriter snippet 02 (↓2921 ★4.6/29)：机械打字机短击,true

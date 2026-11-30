@@ -1,0 +1,140 @@
+{
+  "$schema_note": "Manifest-First 结构化分镜清单模板（v2.3）。Remotion 组件与 check_beats.py / check_glyphs.py / check_freeze.py 共用本文件。顶层支持 baseTone('light'|'dark') 与 prototypes（自由命名，防拼写漏检）；镜头支持 role('chapter'|'impact'|'body'|'combo'|'freeze')、lineFrames、staggerMode('weighted'|'parallel-beat')、actionNote 及已获导演拍板的 creativeOverride。",
+  "id": "MyComposition",
+  "fps": 30,
+  "baseTone": "light",
+  "totalFrames": 390,
+  "tracks": [
+    {
+      "id": "A",
+      "trackIndex": 0,
+      "from": 0,
+      "trimBefore": 0,
+      "durationInFrames": 210
+    },
+    {
+      "id": "B",
+      "trackIndex": 1,
+      "from": 180,
+      "trimBefore": 0,
+      "durationInFrames": 210
+    }
+  ],
+  "prototypes": [
+    "fullbleed_giant",
+    "inverted_impact",
+    "annotated_draft",
+    "dualtone_split",
+    "geo_metaphor"
+  ],
+  "shots": [
+    {
+      "id": "S01",
+      "startFrame": 0,
+      "endFrame": 120,
+      "role": "chapter",
+      "layout": "fullbleed_giant",
+      "bgTone": "paper",
+      "macroShift": false,
+      "staggerMode": "weighted",
+      "lineFrames": [0, 60],
+      "cues": [
+        { "frame": 60, "kind": "line_2", "zone": "mid" }
+      ],
+      "lines": [
+        "第一行主句，",
+        "第二行钩子爆点。"
+      ]
+    },
+    {
+      "id": "S02",
+      "startFrame": 120,
+      "endFrame": 180,
+      "role": "body",
+      "layout": "dualtone_split",
+      "bgTone": "paper",
+      "macroShift": false,
+      "staggerMode": "parallel-beat",
+      "lineFrames": [120, 135],
+      "cues": [
+        { "frame": 135, "kind": "line_2", "zone": "bottom" }
+      ],
+      "lines": [
+        "旧认知，",
+        "硬反击。"
+      ]
+    },
+    {
+      "id": "S03",
+      "startFrame": 180,
+      "endFrame": 240,
+      "role": "impact",
+      "layout": "inverted_impact",
+      "bgTone": "crimson",
+      "macroShift": true,
+      "staggerMode": "parallel-beat",
+      "lineFrames": [180, 195],
+      "creativeOverride": {
+        "type": "custom-motion",
+        "reason": "阶段 2 导演已拍板：重鼓落点采用重压砸落叠加斜切错位"
+      },
+      "cues": [
+        { "frame": 180, "kind": "bg_invert+impact", "zone": "top" },
+        { "frame": 195, "kind": "line_2", "zone": "bottom" }
+      ],
+      "lines": [
+        "踩中重拍，",
+        "反色冲击。"
+      ]
+    },
+    {
+      "id": "S04",
+      "startFrame": 240,
+      "endFrame": 255,
+      "role": "combo",
+      "layout": "annotated_draft",
+      "bgTone": "paper",
+      "macroShift": false,
+      "comboGroup": "combo_hook_burst",
+      "cues": [],
+      "lines": [
+        "连击一"
+      ]
+    },
+    {
+      "id": "S05",
+      "startFrame": 255,
+      "endFrame": 270,
+      "role": "combo",
+      "layout": "annotated_draft",
+      "bgTone": "paper",
+      "macroShift": false,
+      "comboGroup": "combo_hook_burst",
+      "cues": [],
+      "lines": [
+        "连击二"
+      ]
+    },
+    {
+      "id": "S06",
+      "startFrame": 270,
+      "endFrame": 390,
+      "role": "freeze",
+      "layout": "geo_metaphor",
+      "bgTone": "obsidian",
+      "macroShift": true,
+      "cues": [
+        { "frame": 285, "kind": "note_snap", "zone": "bottom" }
+      ],
+      "lines": [
+        "先完成，再完美。"
+      ],
+      "actionNote": {
+        "badge": "行动便签",
+        "lines": [
+          "今晚先写下三行草稿"
+        ]
+      }
+    }
+  ]
+}
