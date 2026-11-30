@@ -52,7 +52,7 @@
 
 ## 5. 配套常驻手稿触觉拟音池（CC0）
 
-Skill 目录 `<SKILL_DIR>/assets/sfx/` 已归档 5 枚归一化至 `-6 dBFS` 的 CC0 手稿触觉拟音（附 `tactile-sfx-manifest.csv` 与 `sfx-credits.csv`）：
+Skill 目录 `<SKILL_DIR>/assets/sfx/` 已归档 5 枚按 `SFX_PEAK_DBFS`（[thresholds.md](thresholds.md) 第 5 节）峰值归一化的 CC0 手稿触觉拟音（附 `tactile-sfx-manifest.csv` 与 `sfx-credits.csv`）：
 
 1. `sfx_marker.wav`：粗记号笔扫纸（荧光横扫、版画粗线）
 2. `sfx_pen_scratch.wav`：红笔疾划/打叉（划除旧念、红圈、斜切）

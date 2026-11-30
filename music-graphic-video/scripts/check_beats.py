@@ -12,36 +12,38 @@
   # 3. 用已知答案的合成用例自检本脚本
   python check_beats.py --selftest
 
-检查红线（任一项报错即返回退出码 1）：
-  1. 切镜与镜内关键动效（cues）拍点误差：距合成时间轴最近拍点超过 ±tol（默认 ±2 帧）即报错，
+检查红线（任一项报错即返回退出码 1）。数值阈值统一定义在下方“门禁阈值”常量块（唯一数值来源，
+文档侧见 references/thresholds.md，由 check_thresholds.py 校验一致），本说明只写常量名：
+  1. 切镜与镜内关键动效（cues）拍点误差：距合成时间轴最近拍点超过 ±tol（默认 BEAT_TOL_FRAMES）即报错，
      同时统计全片“小节首拍命中率”“强拍命中率”与“拍点总命中率”。
   2. 强拍硬约束（role 角色校验）：
      - role 为 "chapter" 或 "impact" 的镜头，其切镜点或镜内主爆发 cue（impact/boom/burst/peak/climax/bg_invert/macro_shift）
        必须落在本小节 Beat 1（小节首拍 ±tol 帧内），否则红线报错；
-     - 非 comboGroup 连续 ≥ 2 镜切镜落在弱拍（Beat 2/4）直接红线报错。
+     - 非 comboGroup 连续 ≥ WEAK_RUN_ERROR 镜切镜落在弱拍（Beat 2/4）直接红线报错。
   3. 能量突变点（changes[]）覆盖与重 Drop 同向检测：
      - 有效音轨播放区间内的每个能量抬升/回落点 ±tol 帧内，必须存在一次切镜或主视觉反转/爆点/重置 cue，不再把 underline/step 等轻 cue 误算覆盖；
-     - 重 Drop（能量骤升 ≥ +3.0 LU）切入平淡基调色（按顶层可选 baseTone="light"|"dark" 判断，默认 "light"）或低密度留白屏且无镜内 bg_invert 反转时默认红线报错，除非标注经导演批准的 creativeOverride: {"type": "anti-drop", "reason": "..."}。
-  4. 高能段死屏检测（警告，role="freeze" 自动豁免）：在中高能或密律动区间，若连续跨过 ≥ 2 个完整小节既无切镜也无 cue，发出警告；
+     - 重 Drop（能量骤升 ≥ +HEAVY_DROP_LU）切入平淡基调色（按顶层可选 baseTone="light"|"dark" 判断，默认 "light"）或低密度留白屏且无镜内 bg_invert 反转时默认红线报错，除非标注经导演批准的 creativeOverride: {"type": "anti-drop", "reason": "..."}。
+  4. 高能段死屏检测（警告，role="freeze" 自动豁免）：在中高能或密律动区间，若连续跨过 ≥ DEAD_SCREEN_BARS 个完整小节既无切镜也无 cue，发出警告；
      对 role="freeze" 的定格镜自动豁免，不破坏定格留白。
   5. 构图防重复、宏观反差与结构完整性：
      - 校验镜头起止帧合法、相邻无重叠/无断档、cue 不越界、顶层 totalFrames 与 prototypes（存在时）一致（不限死自定义版式名）；
      - 相邻两镜（非同一 comboGroup）禁止复用同一 layout；
-     - 3–6 分钟长片（≥ 150 s）至少包含 5 种不同构图原型；
-     - 连续超过 --max-macro-gap（默认 45 秒）未触发底色明暗反转、大尺幅剧变或极简留白重置（含镜内 bg_invert+impact 组合 cue）即报错。
-  6. 行动便签 / 干货卡动态净停留与 1 拍早出 + 综合阅读速率校验（生理绝对底线，任何 creativeOverride 均不可豁免）：
-     - 分步弹出便签（note_snap / action_note / takeaway / card_snap / note_in 等 cue）须在主句（或上方 top/mid 层最后一个 cue）闭环后 1 拍内弹出，否则报红线错误；
-     - 便签完全显现后的净停留时长（扣除入场 settle 帧，默认按 0.133s×fps 自动换算）必须满足动态公式：
-       净停留时长 >= max(1.2, 0.6 + 便签有效字数 / 5.0) 秒；
-     - 单镜全屏可见正文综合阅读速率守住 ≤ 5.5 字/秒（豁免 combo 与 ≤ 6 字短过渡句）。
+     - 长片（≥ LONG_FILM_SEC）至少包含 MIN_LAYOUTS_LONG 种不同构图原型；
+     - 连续超过 --max-macro-gap（默认 MAX_MACRO_GAP_SEC）未触发底色明暗反转、大尺幅剧变或极简留白重置（含镜内 bg_invert+impact 组合 cue）即报错。
+  6. 行动便签 / 干货卡动态净停留与 1 拍早出 + 综合阅读速率校验（生理底线，任何 creativeOverride 均不可豁免）：
+     - 分步弹出便签（note_snap / action_note / takeaway / card_snap / note_in 等 cue）须在主句（或上方 top/mid 层最后一个 cue）闭环后
+       max(NOTE_MAX_DELAY_MIN_SEC, 1 拍) + tol 内弹出，否则报红线错误；
+     - 便签完全显现后的净停留时长（扣除入场 settle 帧，默认按 NOTE_SETTLE_SEC×fps 换算）须满足
+       T_note >= max(DWELL_FLOOR_SEC, T_NOTE_BASE_SEC + 便签有效字数 / DWELL_CHARS_PER_SEC)；
+     - 单镜全屏可见正文综合阅读速率 ≤ READ_RATE_MAX（豁免 combo 与 ≤ READ_RATE_EXEMPT_CHARS 字且 ≥ READ_RATE_EXEMPT_MIN_SEC 的短过渡句）。
   7. 同镜内 cue 单向视线动线校验（支持 cues 标注 zone: "top"|"mid"|"bottom"|"global" 或 layerOrder: number）：
      - 同镜内后触发的 cue 不得指向比先前已触发 cue 更靠上的已读层级（结尾全局统一盖章/整屏离场标 zone="global" 或 scope="global" 豁免），否则直接报红线错误；
      - 叙事性反转否定/划除前文若获导演拍板，标注 creativeOverride: {"type": "reverse-strike", "reason": "..."} 精准豁免。
   8. 同屏多句分步出字校验（自动识别含 ≥ 2 句 lines 的常规镜头，支持 lineFrames 与 staggerMode: "weighted"|"parallel-beat"）：
      - 禁止第 0 帧全部同时亮出（经导演批准的海报瞬时齐出标注 creativeOverride: {"type": "poster-sync", "reason": "..."} 精准豁免齐出检测，但仍拒绝倒序帧号）；
-     - 锁死末句最低收尾净停留 T_last >= max(1.2, 0.5 + 末句有效字数 / 5.0) 秒（生理绝对底线，任何 creativeOverride 均不可豁免）；
-     - 双句同屏校验首句前置阅读间隔；三句以上校验按前面各句有效字数占比分配相邻间隔；
-     - staggerMode="parallel-beat" 豁免仅限单句有效字数 ≤ 8 字的排比短句/节奏连击。
+     - 锁死末句最低收尾净停留 T_last >= max(DWELL_FLOOR_SEC, T_LAST_BASE_SEC + 末句有效字数 / DWELL_CHARS_PER_SEC)（任何 creativeOverride 均不可豁免）；
+     - 双句同屏校验首句前置阅读间隔 >= max(FIRST_LINE_FLOOR_SEC, 首句字数 / FIRST_LINE_CHARS_PER_SEC)；三句以上校验按前面各句有效字数占比分配相邻间隔；
+     - staggerMode="parallel-beat" 豁免仅限单句有效字数 ≤ PARALLEL_BEAT_MAX_CHARS 的排比短句/节奏连击。
   9. creativeOverride 白名单豁免与 [INFO · 已批准创意] 回显（v2.3）：
      - 支持在镜头或 cue 上声明 creativeOverride: {"type": "reverse-strike|anti-drop|poster-sync|custom-motion|custom-visual", "reason": "..."}（兼容字符串/数组简写）；
      - 声明但未触发的残留 creativeOverride 输出 Warning（不阻断），且永远不可豁免 T_last / T_note 生理停留时长与拍点严重脱拍。
@@ -102,9 +104,9 @@ def snap_up(sorted_frames: list[int], min_frame: int) -> int | None:
 
 def suggest_upward_beat(min_frame: int, bars: list[int], strong: list[int], beats: list[int],
                         max_bar_extra: int | None = None, fps: int = 30) -> tuple[int | None, str]:
-    """按阅读时长共存规则向上吸附：优先小节首拍（额外等待不超过 1.2s），其次强拍，再其次常规拍点。"""
+    """按阅读时长共存规则向上吸附：优先小节首拍（额外等待不超过 SNAP_BAR_MAX_WAIT_SEC），其次强拍，再其次常规拍点。"""
     if max_bar_extra is None:
-        max_bar_extra = int(round(1.2 * fps))
+        max_bar_extra = int(round(SNAP_BAR_MAX_WAIT_SEC * fps))
     b_bar = snap_up(bars, min_frame)
     if b_bar is not None and b_bar - min_frame <= max_bar_extra:
         return b_bar, "小节首拍"
@@ -176,6 +178,31 @@ _LINE_REVEAL_TOKEN_RE = re.compile(
 _READABLE_STRIP_RE = re.compile(
     r"[\s【】·—…，。、；：？！「」『』“”‘’\"'（）()\[\]<>《》×→⇄/\\\-.,;:!?~|+`]+"
 )
+
+# ── 门禁阈值（唯一数值来源）──────────────────────────────────────────────────────
+# references/thresholds.md 逐项登记这些常量；check_thresholds.py 校验文档与此处数值一致。
+# 改阈值只改这里，再同步 thresholds.md（否则 check_thresholds.py --selftest 失败）。
+BEAT_TOL_FRAMES = 2              # 切镜 / 镜内 cue 距最近拍点的容差（帧；--tol 默认值）
+WEAK_RUN_ERROR = 2               # 非 comboGroup 连续落弱拍达到该镜数即报错
+SNAP_BAR_MAX_WAIT_SEC = 1.2      # 向上吸附到小节首拍 / 强拍允许的额外等待（秒）
+DEAD_SCREEN_BARS = 2.0           # 中高能段连续无切镜也无 cue 的小节数（警告）
+HEAVY_DROP_LU = 3.0              # 重 Drop 判定：能量骤升阈值（LU）
+LONG_FILM_SEC = 150.0            # 长片判定（秒）
+MIN_LAYOUTS_LONG = 5             # 长片最少构图原型种类（--min-layouts 默认值）
+MAX_MACRO_GAP_SEC = 45.0         # 宏观视觉换气最大间隔（秒；--max-macro-gap 默认值）
+READ_RATE_MAX = 5.5              # 单镜全屏可见正文综合阅读速率上限（字/秒）
+READ_RATE_EXEMPT_CHARS = 6       # 短过渡句豁免：有效字数上限
+READ_RATE_EXEMPT_MIN_SEC = 0.8   # 短过渡句豁免：最短镜长（秒）
+DWELL_FLOOR_SEC = 1.2            # T_last / T_note 的最低净停留（秒）
+DWELL_CHARS_PER_SEC = 5.0        # T_last / T_note 的字数换算速率（字/秒）
+T_LAST_BASE_SEC = 0.5            # T_last = max(DWELL_FLOOR_SEC, T_LAST_BASE_SEC + 末句字数 / DWELL_CHARS_PER_SEC)
+T_NOTE_BASE_SEC = 0.6            # T_note = max(DWELL_FLOOR_SEC, T_NOTE_BASE_SEC + 便签字数 / DWELL_CHARS_PER_SEC)
+FIRST_LINE_FLOOR_SEC = 0.5       # 双句首句前置间隔 = max(FIRST_LINE_FLOOR_SEC, 首句字数 / FIRST_LINE_CHARS_PER_SEC)
+FIRST_LINE_CHARS_PER_SEC = 6.0
+NOTE_SETTLE_SEC = 0.133          # 便签入场 settle 扣除时长（秒；--note-settle-frames 未指定时按 fps 换算）
+NOTE_MAX_DELAY_MIN_SEC = 0.6     # 便签弹出最大延迟 = max(NOTE_MAX_DELAY_MIN_SEC, 1 拍) + tol
+PARALLEL_BEAT_MAX_CHARS = 8      # staggerMode="parallel-beat" 单句有效字数上限
+POSTER_SYNC_MAX_CHARS = 12       # poster-sync 海报齐出合计字数建议上限（超出给警告）
 
 
 def parse_creative_overrides(raw: object, owner_label: str) -> list[CreativeOverrideSpec]:
@@ -336,13 +363,21 @@ def extract_action_note_text(meta: dict) -> str:
 
 
 def min_action_note_dwell_sec(char_count: int) -> float:
-    """行动便签 / 干货卡动态净停留公式：max(1.2, 0.6 + 有效字数 / 5.0) 秒。"""
-    return max(1.2, 0.6 + char_count / 5.0)
+    """行动便签 / 干货卡动态净停留 T_note = max(DWELL_FLOOR_SEC, T_NOTE_BASE_SEC + 有效字数 / DWELL_CHARS_PER_SEC) 秒。"""
+    return max(DWELL_FLOOR_SEC, T_NOTE_BASE_SEC + char_count / DWELL_CHARS_PER_SEC)
 
 
 def min_last_line_dwell_sec(char_count: int) -> float:
-    """同屏多句末句最低收尾净停留公式：max(1.2, 0.5 + 末句有效字数 / 5.0) 秒。"""
-    return max(1.2, 0.5 + char_count / 5.0)
+    """同屏多句末句最低收尾净停留 T_last = max(DWELL_FLOOR_SEC, T_LAST_BASE_SEC + 末句有效字数 / DWELL_CHARS_PER_SEC) 秒。"""
+    return max(DWELL_FLOOR_SEC, T_LAST_BASE_SEC + char_count / DWELL_CHARS_PER_SEC)
+
+
+def t_last_formula(chars: str = "末句有效字数") -> str:
+    return f"max({DWELL_FLOOR_SEC}, {T_LAST_BASE_SEC} + {chars} / {DWELL_CHARS_PER_SEC})"
+
+
+def t_note_formula(chars: str = "有效字数") -> str:
+    return f"max({DWELL_FLOOR_SEC}, {T_NOTE_BASE_SEC} + {chars} / {DWELL_CHARS_PER_SEC})"
 
 
 def compute_weighted_line_frames(
@@ -914,7 +949,7 @@ def emit_ts_beat_timeline(beat_map: dict, out_path: str) -> None:
         "export const snapUpToBeat = (",
         "  minFrame: number,",
         "  prefer: 'bar' | 'strong' | 'beat' = 'bar',",
-        "  maxBarWait = Math.round(1.2 * BEAT_FPS),",
+        f"  maxBarWait = Math.round({SNAP_BAR_MAX_WAIT_SEC} * BEAT_FPS),",
         "): number => {",
         "  const pick = (arr: readonly number[]) => arr.find((f) => f >= minFrame);",
         "  if (prefer === 'bar') {",
@@ -929,7 +964,7 @@ def emit_ts_beat_timeline(beat_map: dict, out_path: str) -> None:
         "  return pick(BEAT_FRAMES) ?? BEAT_FRAMES[BEAT_FRAMES.length - 1] ?? minFrame;",
         "};",
         "",
-        "/** 同屏多句按字数加权分步出字：先锁死末句最低停留 T_last >= max(1.2, 0.5 + 末句有效字数/5.0) s，剩余时间按前序有效字数占比分配并吸附合法拍点 */",
+        f"/** 同屏多句按字数加权分步出字：先锁死末句最低停留 T_last >= max({DWELL_FLOOR_SEC}, {T_LAST_BASE_SEC} + 末句有效字数/{DWELL_CHARS_PER_SEC}) s，剩余时间按前序有效字数占比分配并吸附合法拍点 */",
         "export const computeWeightedLineFrames = (",
         "  startFrame: number,",
         "  endFrame: number,",
@@ -940,7 +975,7 @@ def emit_ts_beat_timeline(beat_map: dict, out_path: str) -> None:
         "  if (n <= 0) return [];",
         "  if (n === 1) return [startFrame];",
         "  const counts = lineCharCounts.map((c) => Math.max(1, c));",
-        "  const tLastSec = Math.max(1.2, 0.5 + counts[n - 1] / 5.0);",
+        f"  const tLastSec = Math.max({DWELL_FLOOR_SEC}, {T_LAST_BASE_SEC} + counts[n - 1] / {DWELL_CHARS_PER_SEC});",
         "  const minLastFrames = Math.ceil(tLastSec * fps - 1e-9);",
         "  const maxLastStart = Math.max(startFrame, endFrame - minLastFrames);",
         "  const budgetFrames = Math.max(0, endFrame - startFrame - tLastSec * fps);",
@@ -1021,7 +1056,7 @@ def _high_energy_info(beat_map: dict, f0: int, f1: int) -> dict | None:
 
 
 def audit_manifest(beat_map: dict, shots: list[ShotItem], tol: int, max_macro_gap: float,
-                   min_layouts: int = 5, note_settle_frames: int | None = None,
+                   min_layouts: int = MIN_LAYOUTS_LONG, note_settle_frames: int | None = None,
                    meta: dict | None = None) -> dict:
     fps = beat_map["fps"]
     total_frames = beat_map["totalFrames"]
@@ -1315,11 +1350,11 @@ def audit_manifest(beat_map: dict, shots: list[ShotItem], tol: int, max_macro_ga
                     ),
                 })
 
-    # ── 1b. 强拍硬约束：非 comboGroup 连续 ≥ 2 镜落在弱拍（Beat 2/4）升格为红线报错 ──
+    # ── 1b. 强拍硬约束：非 comboGroup 连续 ≥ WEAK_RUN_ERROR 镜落在弱拍（Beat 2/4）升格为红线报错 ──
     weak_run: list[ShotItem] = []
 
     def _flush_weak_run() -> None:
-        if len(weak_run) >= 2:
+        if len(weak_run) >= WEAK_RUN_ERROR:
             first, last = weak_run[0], weak_run[-1]
             up_f, up_k = suggest_upward_beat(first.start_frame, bars, strong, beats, fps=fps)
             errors.append({
@@ -1401,8 +1436,8 @@ def audit_manifest(beat_map: dict, shots: list[ShotItem], tol: int, max_macro_ga
                 "suggest": f"在 {cf} 帧处切镜，或为 {straddle.id if straddle else '对应镜'} 绑定主视觉反转/爆点 cue（frame={cf}）",
             })
 
-        # ── 2b. 重 Drop（能量骤升 ≥ +3.0 LU）禁止默认切入平淡基调色/低密度屏（按 baseTone 判断，支持镜内中段反色 cue 与 anti-drop 豁免） ──
-        if delta_lu >= 3.0 and drop_shot is not None:
+        # ── 2b. 重 Drop（能量骤升 ≥ +HEAVY_DROP_LU）禁止默认切入平淡基调色/低密度屏（按 baseTone 判断，支持镜内中段反色 cue 与 anti-drop 豁免） ──
+        if delta_lu >= HEAVY_DROP_LU and drop_shot is not None:
             # 仅当重 Drop 落在镜头中段（非切镜首帧）且挂了 bg_invert/macro_shift 时，才视为镜内反色免误杀；
             # 若重 Drop 落在切镜首帧，shot.bgTone 即为切入后的底色，不能靠首帧 bg_invert 绕过。
             in_shot_invert = (
@@ -1475,7 +1510,7 @@ def audit_manifest(beat_map: dict, shots: list[ShotItem], tol: int, max_macro_ga
         if b <= a:
             continue
         bar_f = _bar_period_at(beat_map, (a + b) // 2)
-        if (b - a) < round(2.0 * bar_f) - tol:
+        if (b - a) < round(DEAD_SCREEN_BARS * bar_f) - tol:
             continue
         hi = _high_energy_info(beat_map, a, b)
         if hi is None:
@@ -1518,7 +1553,7 @@ def audit_manifest(beat_map: dict, shots: list[ShotItem], tol: int, max_macro_ga
     # 4b. 长片构图原型数量 >= 5
     unique_layouts = sorted({s.layout for s in ordered if s.layout.lower() not in ("outro", "outro(center)")})
     total_sec = total_frames / fps
-    if total_sec >= 150.0 and len(unique_layouts) < min_layouts:
+    if total_sec >= LONG_FILM_SEC and len(unique_layouts) < min_layouts:
         errors.append({
             "rule": "构图原型不足",
             "shot": "全片",
@@ -1569,7 +1604,7 @@ def audit_manifest(beat_map: dict, shots: list[ShotItem], tol: int, max_macro_ga
     checked_action_notes = 0
     action_note_hits = 0
     action_note_rows: list[dict] = []
-    settle_f = max(0, int(round(0.133 * fps)) if note_settle_frames is None else int(note_settle_frames))
+    settle_f = max(0, int(round(NOTE_SETTLE_SEC * fps)) if note_settle_frames is None else int(note_settle_frames))
     for s in ordered:
         note_text = extract_action_note_text(s.meta)
         if not note_text:
@@ -1588,7 +1623,7 @@ def audit_manifest(beat_map: dict, shots: list[ShotItem], tol: int, max_macro_ga
                 "revealFrame": note_cue.frame,
                 "endFrame": s.end_frame,
                 "delayFrames": note_cue.frame - s.start_frame,
-                "maxDelayFrames": max(int(round(0.6 * fps)), int(round(_beat_period_at(beat_map, s.start_frame)))) + tol,
+                "maxDelayFrames": max(int(round(NOTE_MAX_DELAY_MIN_SEC * fps)), int(round(_beat_period_at(beat_map, s.start_frame)))) + tol,
                 "chars": char_count,
                 "reqSec": min_action_note_dwell_sec(char_count),
                 "netSec": 0.0,
@@ -1630,8 +1665,8 @@ def audit_manifest(beat_map: dict, shots: list[ShotItem], tol: int, max_macro_ga
 
         delay_frames = reveal_frame - anchor_frame
         beat_f = _beat_period_at(beat_map, anchor_frame)
-        # 允许主句/上方批注闭环后 1 拍（约 0.6s 或 1 拍 + ±tol）内弹出
-        max_delay_frames = max(int(round(0.6 * fps)), int(round(beat_f))) + tol
+        # 允许主句/上方批注闭环后 max(NOTE_MAX_DELAY_MIN_SEC, 1 拍) + tol 内弹出
+        max_delay_frames = max(int(round(NOTE_MAX_DELAY_MIN_SEC * fps)), int(round(beat_f))) + tol
         delay_ok = delay_frames <= max_delay_frames
 
         req_sec = min_action_note_dwell_sec(char_count)
@@ -1686,7 +1721,7 @@ def audit_manifest(beat_map: dict, shots: list[ShotItem], tol: int, max_macro_ga
                 "frame": s.end_frame,
                 "timecode": fmt_tc(s.end_frame, fps),
                 "detail": (
-                    f"便签有效字数 {char_count} 字，按动态公式 max(1.2, 0.6 + {char_count}/5.0) 需净停留 ≥ {req_sec:.2f} s，"
+                    f"便签有效字数 {char_count} 字，按动态公式 {t_note_formula(str(char_count))} 需净停留 ≥ {req_sec:.2f} s，"
                     f"实际完全显现后仅 {net_sec:.2f} s（reveal={reveal_frame}，settle={settle_f}f，end={s.end_frame}）"
                 ),
                 "suggest": (
@@ -1695,7 +1730,7 @@ def audit_manifest(beat_map: dict, shots: list[ShotItem], tol: int, max_macro_ga
                 ),
             })
 
-    # ── 5b. 单镜全屏综合阅读速率校验（≤ 5.5 字/秒；豁免 combo 与 ≤6 字短过渡句） ──
+    # ── 5b. 单镜全屏综合阅读速率校验（≤ READ_RATE_MAX；豁免 combo 与短过渡句） ──
     checked_rate_shots = 0
     rate_hits = 0
     for s in ordered:
@@ -1705,14 +1740,14 @@ def audit_manifest(beat_map: dict, shots: list[ShotItem], tol: int, max_macro_ga
         if vis_chars <= 0:
             continue
         shot_sec = (s.end_frame - s.start_frame) / fps
-        if vis_chars <= 6 and shot_sec >= 0.8 - 1e-6:
+        if vis_chars <= READ_RATE_EXEMPT_CHARS and shot_sec >= READ_RATE_EXEMPT_MIN_SEC - 1e-6:
             continue
         checked_rate_shots += 1
         rate = vis_chars / shot_sec
-        if rate <= 5.5 + 1e-6:
+        if rate <= READ_RATE_MAX + 1e-6:
             rate_hits += 1
         else:
-            min_end = s.start_frame + int(math.ceil((vis_chars / 5.5) * fps - 1e-9))
+            min_end = s.start_frame + int(math.ceil((vis_chars / READ_RATE_MAX) * fps - 1e-9))
             up_f, up_k = suggest_upward_beat(min_end, bars, strong, beats, fps=fps) if has_rhythm else (None, "")
             errors.append({
                 "rule": "综合阅读速率超限",
@@ -1720,11 +1755,11 @@ def audit_manifest(beat_map: dict, shots: list[ShotItem], tol: int, max_macro_ga
                 "frame": s.start_frame,
                 "timecode": fmt_tc(s.start_frame, fps),
                 "detail": (
-                    f"全屏可见正文 {vis_chars} 字 / {shot_sec:.2f} s = {rate:.2f} 字/秒，超过硬底线 ≤ 5.50 字/秒"
+                    f"全屏可见正文 {vis_chars} 字 / {shot_sec:.2f} s = {rate:.2f} 字/秒，超过硬底线 ≤ {READ_RATE_MAX:.2f} 字/秒"
                 ),
                 "suggest": (
                     f"删副标/拆镜，或向上吸附切镜延长至 {up_f}（{fmt_tc(up_f, fps)}，{up_k}）"
-                    if up_f is not None else f"延长本镜至 ≥ {vis_chars / 5.5:.2f} s（endFrame ≥ {min_end}）或拆镜"
+                    if up_f is not None else f"延长本镜至 ≥ {vis_chars / READ_RATE_MAX:.2f} s（endFrame ≥ {min_end}）或拆镜"
                 ),
             })
 
@@ -1862,14 +1897,14 @@ def audit_manifest(beat_map: dict, shots: list[ShotItem], tol: int, max_macro_ga
                     poster_ov,
                     f"已豁免多句同帧齐出检测（海报齐出，共 {sum(counts)} 字；仍强检 T_last 生理停留）",
                 )
-                if sum(counts) > 12:
+                if sum(counts) > POSTER_SYNC_MAX_CHARS:
                     warnings.append({
                         "rule": "海报齐出字数偏多",
                         "shot": s.id,
                         "frame": s.start_frame,
                         "timecode": fmt_tc(s.start_frame, fps),
-                        "detail": f"poster-sync 海报齐出合计 {sum(counts)} 字（建议 ≤ 12 字极短强对比双句）",
-                        "suggest": "精简文案至 ≤ 12 字或改回字数加权分步出字",
+                        "detail": f"poster-sync 海报齐出合计 {sum(counts)} 字（建议 ≤ {POSTER_SYNC_MAX_CHARS} 字极短强对比双句）",
+                        "suggest": f"精简文案至 ≤ {POSTER_SYNC_MAX_CHARS} 字或改回字数加权分步出字",
                     })
                 if line_frames is None:
                     line_frames = [s.start_frame] * len(str_lines)
@@ -1898,7 +1933,7 @@ def audit_manifest(beat_map: dict, shots: list[ShotItem], tol: int, max_macro_ga
                         "frame": s.start_frame,
                         "timecode": fmt_tc(s.start_frame, fps),
                         "detail": (
-                            f"末句有效字数 {counts[-1]} 字，按生理底线 T_last >= max(1.2, 0.5 + {counts[-1]}/5.0) 需净停留 ≥ {t_last_req_pre:.2f} s，"
+                            f"末句有效字数 {counts[-1]} 字，按生理底线 T_last >= {t_last_formula(str(counts[-1]))} 需净停留 ≥ {t_last_req_pre:.2f} s，"
                             f"实际整镜仅 {t_last_actual_pre:.2f} s"
                         ),
                         "suggest": f"拉长本镜使净停留 ≥ {t_last_req_pre:.2f} s 并向上吸附拍点",
@@ -1926,7 +1961,7 @@ def audit_manifest(beat_map: dict, shots: list[ShotItem], tol: int, max_macro_ga
                         "suggest": f"吸附至最近拍点 {nb}（整体参考 lineFrames={rec_frames}）",
                     })
 
-        # 7c. 锁死末句最低收尾净停留 T_last >= max(1.2, 0.5 + 末句有效字数 / 5.0)（生理绝对底线，任何 creativeOverride 均不可豁免）
+        # 7c. 锁死末句最低收尾净停留 T_last（min_last_line_dwell_sec；生理底线，任何 creativeOverride 均不可豁免）
         t_last_req = min_last_line_dwell_sec(counts[-1])
         t_last_actual = (s.end_frame - line_frames[-1]) / fps
         if t_last_actual < t_last_req - 1e-6:
@@ -1939,7 +1974,7 @@ def audit_manifest(beat_map: dict, shots: list[ShotItem], tol: int, max_macro_ga
                 "frame": line_frames[-1],
                 "timecode": fmt_tc(line_frames[-1], fps),
                 "detail": (
-                    f"末句有效字数 {counts[-1]} 字，按公式 T_last >= max(1.2, 0.5 + {counts[-1]}/5.0) 需净停留 ≥ {t_last_req:.2f} s，"
+                    f"末句有效字数 {counts[-1]} 字，按公式 T_last >= {t_last_formula(str(counts[-1]))} 需净停留 ≥ {t_last_req:.2f} s，"
                     f"实际仅 {t_last_actual:.2f} s（末句出场 {line_frames[-1]}，切镜 {s.end_frame}；生理底线不可豁免）"
                 ),
                 "suggest": (
@@ -1952,7 +1987,7 @@ def audit_manifest(beat_map: dict, shots: list[ShotItem], tol: int, max_macro_ga
         if poster_sync_applied:
             pass
         elif stagger_mode == "parallel-beat":
-            over_lines = [(idx + 1, c) for idx, c in enumerate(counts) if c > 8]
+            over_lines = [(idx + 1, c) for idx, c in enumerate(counts) if c > PARALLEL_BEAT_MAX_CHARS]
             if over_lines:
                 shot_stagger_ok = False
                 over_desc = "、".join(f"第{i}句({c}字)" for i, c in over_lines)
@@ -1963,13 +1998,13 @@ def audit_manifest(beat_map: dict, shots: list[ShotItem], tol: int, max_macro_ga
                     "timecode": fmt_tc(s.start_frame, fps),
                     "detail": (
                         f"标记 staggerMode=\"parallel-beat\"，但存在超过 8 字的句子：{over_desc}"
-                        f"（仅单句 ≤ 8 字的排比短句/节奏连击可豁免等拍堆叠）"
+                        f"（仅单句 ≤ {PARALLEL_BEAT_MAX_CHARS} 字的排比短句/节奏连击可豁免等拍堆叠）"
                     ),
                     "suggest": f"移除 parallel-beat 豁免并改用字数加权出字 lineFrames={rec_frames}",
                 })
         elif len(str_lines) == 2:
             gap_sec = (line_frames[1] - line_frames[0]) / fps
-            min_first_sec = max(0.5, counts[0] / 6.0)
+            min_first_sec = max(FIRST_LINE_FLOOR_SEC, counts[0] / FIRST_LINE_CHARS_PER_SEC)
             if gap_sec < min_first_sec - tol / fps - 1e-6:
                 shot_stagger_ok = False
                 min_line2 = line_frames[0] + int(math.ceil(min_first_sec * fps - 1e-9))
@@ -2129,13 +2164,13 @@ def render_report(manifest_path: str, beat_map: dict, res: dict, meta: dict, tol
     if st.get("checkedRateShots", 0) > 0:
         rate_ok = st["rateHits"] == st["checkedRateShots"]
         L.append(
-            f"| 单镜综合阅读速率（≤ 5.5 字/秒） | {st['rateHits']}/{st['checkedRateShots']} | {'通过' if rate_ok else '不通过'} |"
+            f"| 单镜综合阅读速率（≤ {READ_RATE_MAX} 字/秒） | {st['rateHits']}/{st['checkedRateShots']} | {'通过' if rate_ok else '不通过'} |"
         )
     if st.get("checkedActionNotes", 0) > 0:
         note_ok = st["actionNoteHits"] == st["checkedActionNotes"]
         L.append(
             f"| 行动便签/干货卡动态净停留 | {st['actionNoteHits']}/{st['checkedActionNotes']} "
-            f"（`≥ max(1.2, 0.6 + 字数/5.0) s` 且 ≤ 1 拍弹出） | {'通过' if note_ok else '不通过'} |"
+            f"（`≥ max({DWELL_FLOOR_SEC}, {T_NOTE_BASE_SEC} + 字数/{DWELL_CHARS_PER_SEC}) s` 且 ≤ 1 拍弹出） | {'通过' if note_ok else '不通过'} |"
         )
     if st.get("checkedGazeShots", 0) > 0:
         gaze_ok = st["gazeFlowHits"] == st["checkedGazeShots"]
@@ -2182,7 +2217,7 @@ def render_report(manifest_path: str, beat_map: dict, res: dict, meta: dict, tol
         sec_num += 1
         L.append("")
         L.append(
-            f"公式：`净停留时长 ≥ max(1.2, 0.6 + 有效字数 / 5.0) s`（含 `0.6 s` 视线切换缓冲，扣除入场 settle `{st.get('noteSettleFrames', 4)}` 帧）；"
+            f"公式：`净停留时长 ≥ {t_note_formula('有效字数')} s`（含 `{T_NOTE_BASE_SEC} s` 视线切换缓冲，扣除入场 settle `{st.get('noteSettleFrames', 4)}` 帧）；"
             f"弹出时机要求在主句出现后 1 拍内。"
         )
         L.append("")
@@ -2793,13 +2828,14 @@ def main(argv=None) -> int:
     ap.add_argument("--track", action="append", default=[],
                     help="音轨放置参数，如 A:from=0,trim=2,dur=3414（可重复；不传则优先读 manifest 内置音轨参数）")
     ap.add_argument("--fps", type=int, default=30, help="合成帧率（默认 30）")
-    ap.add_argument("--tol", type=int, default=2, help="切镜与 cue 的最大允许拍点偏差（帧，默认 2）")
-    ap.add_argument("--max-macro-gap", type=float, default=45.0,
-                    help="允许无宏观视觉反差的最长连续秒数（默认 45）")
-    ap.add_argument("--min-layouts", type=int, default=5,
-                    help="长片（≥150s）要求的最少构图原型种类（默认 5）")
+    ap.add_argument("--tol", type=int, default=BEAT_TOL_FRAMES,
+                    help=f"切镜与 cue 的最大允许拍点偏差（帧，默认 {BEAT_TOL_FRAMES}）")
+    ap.add_argument("--max-macro-gap", type=float, default=MAX_MACRO_GAP_SEC,
+                    help=f"允许无宏观视觉反差的最长连续秒数（默认 {MAX_MACRO_GAP_SEC:g}）")
+    ap.add_argument("--min-layouts", type=int, default=MIN_LAYOUTS_LONG,
+                    help=f"长片（≥{LONG_FILM_SEC:g}s）要求的最少构图原型种类（默认 {MIN_LAYOUTS_LONG}）")
     ap.add_argument("--note-settle-frames", type=int, default=None,
-                    help="行动便签弹出入场完成扣除帧数（默认按 0.133s×fps 自动换算，30fps 下为 4 帧）")
+                    help=f"行动便签弹出入场完成扣除帧数（默认按 {NOTE_SETTLE_SEC}s×fps 自动换算，30fps 下为 4 帧）")
     ap.add_argument("--emit-beat-map", help="导出合成时间轴绝对帧表 JSON（如 beat_map.json）")
     ap.add_argument("--emit-ts", help="导出合成时间轴绝对帧表 TS（如 beatTimeline.ts）")
     ap.add_argument("--out", help="把 Markdown 质检报告另存到文件")

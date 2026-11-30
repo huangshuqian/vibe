@@ -15,7 +15,7 @@ python <SKILL_DIR>/scripts/audio_probe.py music/A.mp3 music/B.mp3 --target 60 --
 | 报告项 | 怎么读 |
 |---|---|
 | 综合响度（LUFS） | 整首歌平均响度。两首歌按它对齐：偏响的那首单向压低。 |
-| True Peak（dBTP） | 采样间真实峰值。超 `-1.0 dBTP` 编码 AAC 易削波，脚本自动下压。 |
+| True Peak（dBTP） | 采样间真实峰值。超过上限（[thresholds.md](thresholds.md) 第 5 节）时编码 AAC 易削波，脚本自动下压。 |
 | BPM 与置信度 | 看拍点与起音贴合度（高 = 中位偏差 `≤ 20 ms`、命中率 `≥ 50%`、不漂移）。中/低须听辨。 |
 | 半速 / 倍速 | `ambiguous` 非空或注明可能是半速时，跟着拍手用耳朵定。 |
 | 小节首拍 | 按 4/4 取低频起音最强相位（`bar_phase`），最高/次高 `≥ 1.3` 为高，仍须在 Studio 听一遍。 |
@@ -81,19 +81,19 @@ python <SKILL_DIR>/scripts/check_beats.py --probe storyboard/<合成名>/bgm_pro
 ```
 
 - **换算公式**：`compFrame = track.from + round(t * fps) - track.trimBefore`；双曲交叉淡化重叠段以新接管的音轨 B 为拍点归属。
-- **向上吸附（只增不减）**：先按阅读底线算最短结束帧，再调用 `beatTimeline.ts` 导出的 `snapUpToBeat(minEndFrame, 'bar')` 向上吸附到小节首拍（额外等待 `≤ 1.2 s`）或强拍/常规拍点。
-- **脚本核心质检口径**（支持任意 fps 动态换算）：
+- **向上吸附（只增不减）**：先按阅读底线算最短结束帧，再调用 `beatTimeline.ts` 导出的 `snapUpToBeat(minEndFrame, 'bar')` 向上吸附到小节首拍（额外等待上限见 [thresholds.md](thresholds.md) 第 1 节）或强拍/常规拍点。
+- **脚本核心质检口径**（支持任意 fps 动态换算；全部数值见 [thresholds.md](thresholds.md) 第 1、3、4 节）：
   - **结构完整性**：起止帧合法、相邻无重叠/断档、`cue` 不越界、`totalFrames` 与末镜一致、`layout` 登记在 `prototypes`；
-  - **卡点与强拍**：常规切镜与镜内 cue 对齐拍点（±2 帧）；`chapter`/`impact` 切镜或主爆发 cue 落 Beat 1；非 `comboGroup` 禁连 ≥ 2 镜落弱拍；无稳定鼓点曲目（`rhythm: null`）自动优雅跳过拍点强约束；
+  - **卡点与强拍**：常规切镜与镜内 cue 对齐拍点（容差 `BEAT_TOL_FRAMES`）；`chapter`/`impact` 切镜或主爆发 cue 落 Beat 1；非 `comboGroup` 连续落弱拍达到 `WEAK_RUN_ERROR` 镜即报错；无稳定鼓点曲目（`rhythm: null`）自动跳过拍点强约束；
   - **能量突变覆盖与重 Drop 反差**：每个 `changes[]` 必须由切镜或主视觉反转/爆点/重置 cue 覆盖（轻 cue 如 `underline` 不算覆盖，片尾仅算覆盖回落）；重 Drop 按 `baseTone: "light" | "dark"` 拦截切入平淡基调/低密度屏（镜头中段 `bg_invert` 或获批 `anti-drop` 放行）；
-  - **高能段死屏**：中高能/密律动连续跨 ≥ 2 小节无视觉事件发出警告，`role: "freeze"` 自动豁免。
+  - **高能段死屏**：中高能/密律动连续 `DEAD_SCREEN_BARS` 小节无视觉事件发出警告，`role: "freeze"` 自动豁免。
 
 ---
 
 ## 4. 收尾
 
 - 优先选乐句末尾（气口）或段落回落收尾，淡出 1 小节（1.5～3 s）或 2 s。
-- 最后一句文案（含爆点定格）结束后，片尾 `≤ 3 s`（含关注引导）；裁掉空尾奏。
+- 最后一句文案（含爆点定格）结束后的片尾时长上限见 [thresholds.md](thresholds.md) 第 4 节（含关注引导，`[人审]`）；裁掉空尾奏。
 
 ---
 
@@ -102,7 +102,7 @@ python <SKILL_DIR>/scripts/check_beats.py --probe storyboard/<合成名>/bgm_pro
 ### 三类合法音源获取与入库规范
 
 1. **常驻本地 CC0 触觉池（手稿预设配套，直通复用防劣化）**：
-   - `<SKILL_DIR>/assets/sfx/` 已存放 5 枚归一化至 `-6 dBFS` 的 CC0 成品 WAV（`sfx_marker` / `sfx_pen_scratch` / `sfx_paper_snap` / `sfx_stamp_thud` / `sfx_typewriter`）。
+   - `<SKILL_DIR>/assets/sfx/` 已存放 5 枚按 `SFX_PEAK_DBFS` 峰值归一化的 CC0 成品 WAV（`sfx_marker` / `sfx_pen_scratch` / `sfx_paper_snap` / `sfx_stamp_thud` / `sfx_typewriter`）。
    - **禁止二次走裁剪/淡出**！复用时在 `sfx.csv` 里把 `src` 写成 `skill:assets/sfx/<文件名>.wav`（按脚本位置解析，不依赖安装路径）并设 `passthrough=true`（或直接对 `tactile-sfx-manifest.csv` 跑 `prep_sfx.py`），脚本会零劣化直通复制、实测时长与峰值，并合并写入 `sfx-credits.csv`。
 2. **`@remotion/sfx` 中的 CC0 音效（HTTPS 离线缓存）**：
    - `@remotion/sfx` 包只导出 `https://remotion.media/*.wav` 远程 URL 字符串，不内置本地音频。包代码是 MIT，**但 MIT 不覆盖音频本身**：[Remotion 文档](https://www.remotion.dev/docs/sfx)要求逐个查看每个音效页面的授权。
@@ -141,14 +141,14 @@ python <SKILL_DIR>/scripts/prep_sfx.py downloads/hit.wav -o public/<slug>/sfx/sf
 
 各类动作参考长度：打字机/点击 `0.12–0.20 s`，记号笔/划线 `0.25–0.35 s`，便签/翻页 `0.30–0.50 s`，印章 `0.30–0.45 s`，重转场/Boom `0.50–0.85 s`。
 
-### 轻重分层拟音混音（`True Peak ≤ -1.0 dBTP` 永不豁免）
+### 轻重分层拟音混音（True Peak 上限永不豁免，见 [thresholds.md](thresholds.md) 第 5 节）
 
-| 分层 | 对应动作与典型样本 | 相对 `-6 dBFS` 样本的衰减 / Remotion `volume` |
+| 分层 | 对应动作与典型样本 | 相对归一化样本（`SFX_PEAK_DBFS`）的衰减 / Remotion `volume` |
 |---|---|---|
 | **重冲击层** | 切歌空气感、章节大转场 `pageTurn`、低音冲击 `sfx_boom`、硬切 `whip`、风暴眼骤停/断带 | **`-6 ~ -9 dB`**（约 `volume 0.35–0.50`） |
 | **轻触觉层** | 记号笔 `sfx_marker`、红笔 `sfx_pen_scratch`、便签 `sfx_paper_snap`、印章 `sfx_stamp_thud`、打字机 `sfx_typewriter`、节点 `uiSwitch`、快闪 `shutterModern` | **`-14 ~ -18 dB`**（约 `volume 0.13–0.20`） |
 
-- 音效尾巴严禁拖过下一镜切点；同一帧最多 1 枚主冲击 + 1 枚轻触觉，防低频撞顶。
+- 音效尾巴不拖过下一镜切点，同一帧叠加冲击不超过上限（防低频撞顶）；两项都是 `[人审]`，见 [thresholds.md](thresholds.md) 第 5 节。
 
 ---
 
@@ -158,9 +158,9 @@ python <SKILL_DIR>/scripts/prep_sfx.py downloads/hit.wav -o public/<slug>/sfx/sf
 python <SKILL_DIR>/scripts/audio_probe.py out/<合成名>_<日期>.mp4 --master
 ```
 
-- **硬门禁（任一失败即返回非 0）**：`True Peak ≤ -1.0 dBTP` **且**音视频时长差 `≤ 1 帧`。
+- **硬门禁（`[脚本]`，任一失败即返回非 0）**：True Peak 不超过上限，**且**音视频时长差不超过上限（两项数值见 [thresholds.md](thresholds.md) 第 5 节）。
 - True Peak 超限时按报告时间段压低对应音效或音轨系数，不整体加限幅了事。
-- 若综合响度比 `-14 LUFS` 低 2 LU 以上且用户同意，可做两遍线性 `loudnorm`（上限仍守 `-1.0 dBTP`，必须 `-ar 48000` 转回）：
+- 若综合响度比参考值（`TARGET_LUFS`）低 2 LU 以上且用户同意，可做两遍线性 `loudnorm`（`TP` 仍取 True Peak 上限，必须 `-ar 48000` 转回）：
 
 ```powershell
 # 第一遍测量，记下 input_i / input_tp / input_lra / input_thresh / target_offset

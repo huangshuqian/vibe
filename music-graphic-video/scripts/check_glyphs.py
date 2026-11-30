@@ -53,6 +53,8 @@ NO_LINE_START = set("，。、；：？！）】》」』〉…—·％%‰℃�
 NO_LINE_END = set("（【《「『〈“‘([{")
 WEIGHT_NAMES = {"normal": 400, "bold": 700, "bolder": 700, "lighter": 300}
 MARKUP_STRIP_RE = re.compile(r"[【】]")
+# ── 门禁阈值（唯一数值来源；references/thresholds.md 登记，check_thresholds.py 校验一致）──
+MAX_LINE_CHARS = 16  # 单行最多全角字符数（超出且未手动断行时警告；--max-line 默认值）
 
 # timeline_manifest.json 中会上屏渲染的字段（跳过 $schema_note、reason、note、tracks、cues 等内部元数据）
 MANIFEST_SHOT_TEXT_KEYS = (
@@ -993,7 +995,8 @@ def main(argv=None) -> int:
                     help="字体目录（可重复；注意：扫描 @fontsource 时推荐用 --font <pkg>/700.css 避免把未导入字重混入）")
     ap.add_argument("--ext", default=",".join(sorted(DEFAULT_EXT)), help="要扫描的扩展名，逗号分隔")
     ap.add_argument("--extra", default="0123456789", help="额外必须有字形的字符（默认 0-9，计时器和进度数字用）")
-    ap.add_argument("--max-line", type=int, default=16, help="一行最多几个全角字符不手动断行（默认 16）")
+    ap.add_argument("--max-line", type=int, default=MAX_LINE_CHARS,
+                    help=f"一行最多几个全角字符不手动断行（默认 {MAX_LINE_CHARS}）")
     ap.add_argument("--ascii-all", action="store_true", help="纯 ASCII 字符串也当成画面文字检查")
     ap.add_argument("--strict", action="store_true", help="有任何警告也返回 1")
     ap.add_argument("--selftest", action="store_true", help="用临时生成的字体和代码验算本脚本")

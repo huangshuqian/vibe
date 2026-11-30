@@ -9,7 +9,7 @@ description: 100% 免费、零 API Key、只用 CC0 的多源实录音效检索�
 
 > **授权口径**：只用 CC0。PDM（公共领域标记）须人工打开来源页核实后才能入库；CC-BY、BY-NC、Sampling+、MIT 及其他许可证一律不用。
 
-> **与 `music-graphic-video` 协同约定**：下载到临时目录后，统一交给 `<SKILL_DIR>/../music-graphic-video/scripts/prep_sfx.py` 做 `-6.0 dBFS` / 48 kHz 立体声 WAV 归一化入库，遵守 `True Peak ≤ -1.0 dBTP` 混音底线。
+> **与 `music-graphic-video` 协同约定**：下载到临时目录后，统一交给 `<SKILL_DIR>/../music-graphic-video/scripts/prep_sfx.py` 做峰值归一化与 48 kHz 立体声 WAV 入库，遵守 True Peak 混音底线（两项数值只在 `music-graphic-video/references/thresholds.md` 第 5 节定义）。
 
 ---
 
@@ -60,5 +60,5 @@ python <SKILL_DIR>/scripts/sfx.py inspect downloads/sfx/*.wav downloads/sfx/*.og
 2. **版权红线**：只用 CC0。结果标 `PDM` 的条目，人工打开来源页核实后才能交给 `prep_sfx.py`（在 `sfx.csv` 的 `pdm_verified` 列填 `true`，只能人工填写）；`ia:` 条目即使标 CC0 也要人工看一眼来源页。CC-BY、BY-NC、Sampling+、MIT 及其他许可证一律不用，脚本也不提供这些检索模式。
 3. **读懂 Freesound 信号**：优先选**高下载量 + 评分人数多**的条目（`★4.4(380)` 远强于 `★4.9(6)`）；重点看描述里的拾音设备/真实音源（剔除 `built-in mic`、`made with my mouth` 等低质描述）。
 4. **下载后必测 `inspect`**：别信标题里的 "short thud"——用 `sfx.py inspect` 核对 `dur`、`lead_sil`（前导静音）和 `active_end`（真实尾音位置），确认尾巴不会拖过下一镜切点。
-5. **与 `music-graphic-video` 衔接**：选定后写入 `storyboard/<合成名>/sfx.csv` 并交由 `prep_sfx.py` 统一归一化到 `-6.0 dBFS` / 48 kHz WAV；如需按 `wyzowl` 的 `sync@t` 对齐画面击打帧，提前 `round(sync_at * fps)` 帧触发音效。
+5. **与 `music-graphic-video` 衔接**：选定后写入 `storyboard/<合成名>/sfx.csv` 并交由 `prep_sfx.py` 统一峰值归一化为 48 kHz WAV（目标峰值见 `music-graphic-video/references/thresholds.md` 第 5 节）；如需按 `wyzowl` 的 `sync@t` 对齐画面击打帧，提前 `round(sync_at * fps)` 帧触发音效。
 6. **网络排障**：若 Freesound 超时，先改用 `--offline` / `wz:` / `openverse`。需要代理时由用户自己设置 `HTTPS_PROXY` 环境变量（脚本用 Python 标准库，会自动读取）；不要替用户改动本机代理或网络配置。

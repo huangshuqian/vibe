@@ -64,6 +64,9 @@ SKILL_PREFIX = "skill:"
 # 两个脚本都按 file 列合并写入：保留已有行与未知列，只用新条目的非空值覆盖，互相不会丢列。
 CREDITS_COLS = ["name", "file", "duration", "peak_dbfs", "license", "source_url", "author", "title", "key", "src", "note"]
 PASSTHROUGH_TRUE = {"1", "true", "yes", "y", "copy", "passthrough"}
+# ── 门禁阈值（唯一数值来源；references/thresholds.md 登记，check_thresholds.py 校验一致）──
+SFX_PEAK_DBFS = -6.0  # 音效峰值归一化目标（dBFS；--peak 默认值）
+
 HTTP_USER_AGENT = "music-graphic-video-prep-sfx/1.0"
 
 
@@ -527,7 +530,7 @@ def main(argv=None) -> int:
     ap.add_argument("--credits", help="来源记录 CSV 路径（批量模式默认 <out-dir>/sfx-credits.csv；单文件模式传入时追加/更新）")
     ap.add_argument("--passthrough", action="store_true",
                     help="直通复用已处理成品（防二次去静音/二次淡出劣化，仍校验时长与峰值并写入 credits）")
-    ap.add_argument("--peak", type=float, default=-6.0, help="峰值归一化目标（dBFS，默认 -6）")
+    ap.add_argument("--peak", type=float, default=SFX_PEAK_DBFS, help=f"峰值归一化目标（dBFS，默认 {SFX_PEAK_DBFS:g}）")
     ap.add_argument("--threshold", type=float, default=-50.0, help="判定静音的阈值（dB，默认 -50）")
     ap.add_argument("--selftest", action="store_true", help="用合成音效验算本脚本")
     args = ap.parse_args(argv)

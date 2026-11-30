@@ -6,9 +6,9 @@
 
 ## 0. 角色 → 入场演出窗保底映射（彻底告别 PPT 0 帧闪现）
 
-遵循 `SKILL.md` Floor #3（**入场演出窗 6–12 帧** 与 **阅读稳固窗** 分离），禁止全片正文统一第 0 帧瞬间静态出现：
+遵循 `SKILL.md` Floor #3（**入场演出窗** 与 **阅读稳固窗** 分离，窗长以 Floor #3 为准），禁止全片正文统一第 0 帧瞬间静态出现。下表帧数是各原语的推荐配方，落在 Floor #3 的入场窗内：
 
-| 镜头角色 | 入场演出窗（6–12 帧）推荐原语 | 阅读稳固窗（剩余时长）纪律 |
+| 镜头角色 | 入场演出窗推荐原语 | 阅读稳固窗（剩余时长）纪律 |
 |---|---|---|
 | **冷开场钩子 / 设问** | `EditorialMask`（8–10f）或 `WordPushRow`（先抛前提，再推核心疑问） | 像素稳固零位移，背景光缝/几何做极缓 Ambient 运动 |
 | **`impact` 重拍 / 术语砸屏** | `EditorialSlam`（5–6f 锐利收束 + 速度残影）或极简硬切 + 1.02→1.00 字距收拢 | 稳固定格，仅在 Drop 首拍给 `ClimaxOnlyCamera` 6f 阻尼冲击 |
@@ -116,7 +116,7 @@ const rowShiftX = interpolate(frame, [secondFrame, secondFrame + 11], [initialOf
 
 **核心纪律（常态稳固 × 高潮有触感）**：
 - 普通小节、叙述段、轻鼓点段：**`stageTransform = "none"`、`textTransform = "none"`，文字阅读窗内 0 抖动、0 缩放泵动**；
-- **第一层（重 Drop 6 帧硬冲击）**：在 `HEAVY_DROP_FRAMES`（全片 `≥ +3.0 LU` 重 Drop 帧）触发 `kick` 冲击包络与 2 帧克制曝光瞬闪（`opacity: 0.24 → 0.10 → 0.02`）＋ 1.5× 背景视差位移：
+- **第一层（重 Drop 6 帧硬冲击）**：在 `HEAVY_DROP_FRAMES`（全片重 Drop 帧；配合 `music-graphic-video` 时判定阈值见其 `references/thresholds.md` 第 4 节）触发 `kick` 冲击包络与 2 帧克制曝光瞬闪（`opacity: 0.24 → 0.10 → 0.02`）＋ 1.5× 背景视差位移：
 
 ```ts
 // 0f: 1.0 -> 1f: 0.72 -> 2f: 0.42 -> 3f: 0.20 -> 4f: 0.08 -> 5f: 0.02 -> 6f+: 0
