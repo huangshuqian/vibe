@@ -593,7 +593,8 @@ def inspect_file(path: Path) -> dict:
             "-show_entries", "format=duration:stream=sample_rate,channels,codec_name",
             "-of", "json", str(path),
         ],
-        capture_output=True, text=True, check=True,
+        # ffmpeg/ffprobe 输出 UTF-8；显式指定，避免 Windows 中文系统按 GBK 解码中文路径时报错
+        capture_output=True, text=True, encoding="utf-8", errors="replace", check=True,
     )
     meta = json.loads(p.stdout)
     dur = float(meta.get("format", {}).get("duration") or 0.0)
@@ -603,7 +604,7 @@ def inspect_file(path: Path) -> dict:
     af = "silencedetect=noise=-45dB:d=0.04,ebur128=peak=true,volumedetect"
     f = subprocess.run(
         ["ffmpeg", "-hide_banner", "-i", str(path), "-af", af, "-f", "null", "-"],
-        capture_output=True, text=True,
+        capture_output=True, text=True, encoding="utf-8", errors="replace",
     )
     log = f.stderr or ""
     lead_sil = 0.0
