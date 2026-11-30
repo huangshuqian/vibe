@@ -127,6 +127,7 @@
 ## 6. 安全区与运镜防裁切
 
 - 竖屏 `1080×1920` 与横屏 `1920×1080` 的安全区尺寸见 [thresholds.md](thresholds.md) 第 6 节（`[人审]`）。装饰元素可越过安全区，核心文案和主体图形不可。
+- 推拉平移、路径跟随、缩放倍率不设上限（Ceiling），只要焦点每一帧都通过下面的安全区核验。
 
 运镜坐标核验（CSS `transform: translate(tx, ty) scale(s)`、`transform-origin: ox oy`）：
 
@@ -187,6 +188,13 @@ const s = frame < trigger ? 0 : spring({ frame: frame - trigger, fps, config: { 
 ```
 
 - `interpolate` 两端必须 clamp；圆头描边（`strokeLinecap="round"`）在 `p === 0` 时加 `opacity={p > 0 ? 1 : 0}`；揭晓元素触发前不挂载（`<Sequence from={trigger}>`）或透明度为 `0`。
+
+### 低清预览与静止检测（阶段 3 第 5 步）
+
+- 开启了动态纸纹或持续相机微泵时，freezedetect 会被背景微动骗过。渲低清预览时传 `freezeCheckMode: true` 临时关闭动态噪点与持续微泵。PowerShell 推荐把 props 写进 JSON 文件（`--props=out/qa/freeze-check.json`，内容 `{"freezeCheckMode": true}`），或转义成 `--props='{\"freezeCheckMode\":true}'`。
+- `check_freeze.py --manifest` 自动导入 `role: "freeze"` 区间；手填豁免用 `--allow 31.2-33.6`（秒区间，可重复）。超过 2 分钟的长片可用 Remotion 的 `--frames=<起>-<止>` 分段渲染抽检。
+- 清单里有较长的 `role: "freeze"` 定格、视频却检出 0 段静止时，脚本会输出防盲测警告，多半是忘了开 `freezeCheckMode`。
+- 阶段 4 正式成片保持 `freezeCheckMode` 默认 `false`。
 - 仅在原文案含真实数字/时间轴时，用同一个 `p` 驱动数字与图形：`const value = Math.round(p * target)`。
 - **浅底页与长定格卡过 `check_freeze.py` 实操**：在浅底（宣纸/米白/象牙）镜头或超过定格放宽上限的片尾收藏卡中，仅靠极弱透明度呼吸在 `freezeCheckMode: true` 下容易低于 freezedetect 变动门限（两项数值见 [thresholds.md](thresholds.md) 第 2 节）；可通过一条克制的斜向日光扫移、缓慢升腾的暖色浮尘微粒，或片尾卡顶缘的一道轻金箔扫光保持真实微动，既克制高级又稳过静止检测。
 

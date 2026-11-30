@@ -1,5 +1,5 @@
 {
-  "$schema_note": "Manifest-First 结构化分镜清单模板（v2.3）。Remotion 组件与 check_beats.py / check_glyphs.py / check_freeze.py 共用本文件。顶层支持 baseTone('light'|'dark') 与 prototypes（自由命名，防拼写漏检）；镜头支持 role('chapter'|'impact'|'body'|'combo'|'freeze')、lineFrames、staggerMode('weighted'|'parallel-beat')、actionNote 及已获导演拍板的 creativeOverride。",
+  "$schema_note": "Manifest-First 结构化分镜清单模板（v2.5）。Remotion 组件与 check_beats.py / check_glyphs.py / check_freeze.py 共用本文件。顶层支持 baseTone('light'|'dark') 与 prototypes（自由命名，防拼写漏检）；镜头支持 role('chapter'|'impact'|'body'|'combo'|'freeze')、lineFrames、staggerMode('weighted'|'parallel-beat')、actionNote 及已获导演拍板的 creativeOverride。",
   "id": "MyComposition",
   "fps": 30,
   "baseTone": "light",
