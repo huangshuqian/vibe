@@ -9,7 +9,7 @@ description: 无旁白、仅靠 BGM 推进的任意风格图文短视频 Remotio
 
 > **核心原则 · 底线靠规则锁死（Floor），上限靠创作放开（Ceiling）**：
 > - **锁死下限**：守死生理阅读时长、拍点同步、True Peak、零伪数据 UI、零电报体、防软弹/禁劣质火柴人与防审美疲劳底线；
-> - **放开上限**：取消写死的印章次数/隐喻配额，风格预设可插拔，支持「**纯动力学排版**」与「**Visual Essay 概念短片（一镜一概念舞台 + 质感剪影光影 + 字幕克制退让）**」双视觉范式（审美与动效细节搭配 `remotion-motion-aesthetics` skill）；鼓励在阶段 2 用 6 类 **`[创意*]`** 标签向导演提出原创惊喜；仅获导演拍板后方可写入 `creativeOverride`（含 `reason`），**严禁 Agent 擅自写 `creativeOverride` 绕过报错**。
+> - **放开上限**：取消写死的印章次数/隐喻配额，风格预设可插拔，支持「**纯动力学排版**」与「**Visual Essay 概念短片（一镜一概念舞台 + 外部素材剪影与电影光影 + 字幕克制退让）**」双视觉范式（审美与动效细节搭配 `remotion-motion-aesthetics` skill）；鼓励在阶段 2 用 6 类 **`[创意*]`** 标签向导演提出原创惊喜；仅获导演拍板后方可写入 `creativeOverride`（含 `reason`），**严禁 Agent 擅自写 `creativeOverride` 绕过报错**。
 
 所有命令均在仓库根目录用单行 `python` 执行（兼容 Windows PowerShell，不使用多行续行符）。
 
@@ -24,13 +24,13 @@ description: 无旁白、仅靠 BGM 推进的任意风格图文短视频 Remotio
 
 ## 四阶段人工门禁
 
-每阶段结束必须落盘产物、汇报要点与待确认项，**停下来等用户确认**再进下一阶段（用户明确说「跳过/直接做」时在确认记录写明；上游变更则回到对应阶段重做）。
+每阶段结束必须落盘产物、汇报要点与待确认项，**停下来等用户确认**再进下一阶段（用户明确说「跳过/直接做」时在确认记录写明；上游变更则回到对应阶段重做）。阶段 3 第一步另有一次代表镜接触表停机审批。
 
 | 阶段 | 产物（默认放 `storyboard/<合成名>/`） | 模板 |
 |---|---|---|
 | 1 | `<主题>_BGM分析与衔接方案.md`、`bgm_probe.md`、`bgm_probe.json` | [assets/audio-plan-template.md](assets/audio-plan-template.md) |
 | 2 | `<主题>_分镜与制作文档.md`（含导演创意拍板表）、`beat_map.json`、`sfx.csv` | [assets/storyboard-template.md](assets/storyboard-template.md)、[assets/sfx-manifest-template.csv](assets/sfx-manifest-template.csv) |
-| 3 | 新合成代码、`src/compositions/<slug>/timeline_manifest.json`、`beatTimeline.ts` 与素材；全套自动质检通过并追加 Studio 抽查清单 | [assets/timeline-manifest-template.json](assets/timeline-manifest-template.json)、分镜模板第 8 节 |
+| 3 | 代表镜接触表（第一步停机审批）；新合成代码、`src/compositions/<slug>/timeline_manifest.json`、`beatTimeline.ts` 与素材；全套自动质检通过、全片接触表并追加 Studio 抽查清单 | [assets/timeline-manifest-template.json](assets/timeline-manifest-template.json)、分镜模板第 8 节 |
 | 4 | 成片 MP4；追加审片修改与成片复测，分镜改名为 `<主题>_最终版分镜与制作文档.md` | 分镜模板第 9、10 节 |
 
 ### 阶段 1 · 音频体检与衔接方案
@@ -57,13 +57,21 @@ python .agents/skills/music-graphic-video/scripts/audio_probe.py music/A.mp3 mus
 
 ### 阶段 3 · 隔离开发与本地预览
 
-1. **隔离开发**：新建 `src/compositions/<Slug>.tsx` 与 `src/compositions/<slug>/`，仅在 `src/compositions/index.ts` 追加一条 `lazyComponent` 懒加载记录（`timeline.ts` 不导入字体/组件）；素材放 `public/<slug>/`；用 `git status` / `git diff --stat` 复核未改动无关合成。使用 `@fontsource/*` 时同步跑 `npm run glyphs -- src/compositions/<slug>`。
-2. **Manifest-First 单源真相**：编写 `src/compositions/<slug>/timeline_manifest.json`（Remotion 组件与全部脚本共用），并补导出 `beatTimeline.ts`；仅将阶段 2 导演已拍板的创意项写入 `creativeOverride`。
-3. **音效入库**：常驻 CC0 触觉池走 `passthrough=true` 直通复用防二次劣化；`@remotion/sfx` 仅导出远程 URL，填 `https://remotion.media/*.wav` + `MIT` 走离线归一化缓存（缓存后运行时无需依赖 `@remotion/sfx`）：
+1. **代表镜接触表人工审批（第一步，停机门禁，来自 `remotion-motion-aesthetics` Floor #7）**：
+   - 按第 2、3 步的隔离约定搭好合成骨架与 `timeline_manifest.json`，先只实现 6–8 个代表镜（开篇钩子、常规叙述句、反转/重拍句、核心视觉隐喻、高潮爆点、便签卡、结尾）。分镜需要人物/具象素材而 `public/assets/` 里没有时，先停下来交资产清单（`remotion-motion-aesthetics` Floor #5）。
+   - 渲低清预览，生成 4×2 带时间戳接触表；含文字入场或后词推进的镜头再抽入场第 0 / 4 / 10 帧成对图：
+     ```powershell
+     npx remotion render <合成id> out/qa/<合成名>-gate1.mp4 --scale=0.5
+     node .agents/skills/remotion-motion-aesthetics/scripts/contact_sheet.mjs --video out/qa/<合成名>-gate1.mp4 --frames <代表镜帧号,逗号分隔> --fps 30 --name gate1_keyshots
+     ```
+   - 按 `remotion-motion-aesthetics/references/review-checklist.md` A 表自检并返工，把接触表与自检结果写进分镜模板 8.1 节，然后**停下来等导演放行**。放行前不铺写其余镜头，也不渲全片。
+2. **铺写全片 · 隔离开发**：新建 `src/compositions/<Slug>.tsx` 与 `src/compositions/<slug>/`，仅在 `src/compositions/index.ts` 追加一条 `lazyComponent` 懒加载记录（`timeline.ts` 不导入字体/组件）；素材放 `public/<slug>/`；用 `git status` / `git diff --stat` 复核未改动无关合成。使用 `@fontsource/*` 时同步跑 `npm run glyphs -- src/compositions/<slug>`。
+3. **Manifest-First 单源真相**：编写 `src/compositions/<slug>/timeline_manifest.json`（Remotion 组件与全部脚本共用），并补导出 `beatTimeline.ts`；仅将阶段 2 导演已拍板的创意项写入 `creativeOverride`。
+4. **音效入库**：常驻 CC0 触觉池走 `passthrough=true` 直通复用防二次劣化；`@remotion/sfx` 仅导出远程 URL，填 `https://remotion.media/*.wav` + `MIT` 走离线归一化缓存（缓存后运行时无需依赖 `@remotion/sfx`）：
    ```powershell
    python .agents/skills/music-graphic-video/scripts/prep_sfx.py --manifest storyboard/<合成名>/sfx.csv --out-dir public/<slug>/sfx --allow-license MIT
    ```
-4. **四项强制自动门禁（任一红线不通过不得交片预览）**：
+5. **四项强制自动门禁（任一红线不通过不得交片预览）**：
    - **类型校验**：`npm run lint`（或 `npx tsc --noEmit`）。
    - **节拍、能量、构图与语速质检**：
      ```powershell
@@ -78,7 +86,7 @@ python .agents/skills/music-graphic-video/scripts/audio_probe.py music/A.mp3 mus
      npx remotion render <合成id> out/qa/<合成名>-preview.mp4 --scale=0.5 --props=out/qa/freeze-check.json
      python .agents/skills/music-graphic-video/scripts/check_freeze.py out/qa/<合成名>-preview.mp4 --manifest src/compositions/<slug>/timeline_manifest.json
      ```
-5. **Studio 预览**：后台启动 `npm run dev`（不阻塞会话），附按帧抽查清单（钩子、运镜首末帧、触发前一帧、`changes[]`、`macroShift`、每项 `[INFO · 已批准创意]` 定向验收帧、切歌与结尾 3 秒）；本阶段**不渲正式成片**，等用户审片。
+6. **全片接触表与 Studio 预览**：全片拼装后用 `contact_sheet.mjs --video out/qa/<合成名>-preview.mp4 --every 2` 抽全片接触表（Floor #7 第二阶段，写进分镜模板 8.3 节）；后台启动 `npm run dev`（不阻塞会话），附按帧抽查清单（钩子、运镜首末帧、触发前一帧、`changes[]`、`macroShift`、每项 `[INFO · 已批准创意]` 定向验收帧、切歌与结尾 3 秒）；本阶段**不渲正式成片**，等用户审片。
 
 ### 阶段 4 · 精修与成片导出
 
@@ -105,7 +113,7 @@ python .agents/skills/music-graphic-video/scripts/audio_probe.py music/A.mp3 mus
 | 7 | 零电报体与公信力 | **永不豁免**：禁硬删虚词造残句或三字加密缩写；行动/干货卡保留「具体场景 + 具体动作」完整自然汉语；阶段 2 须排查并标红提醒原稿中易遭质疑的伪科学/绝对化断言 | 忠于原意前提下可用 **`[金句提炼]`** 给出锋利口语或温和实证版交导演二选一 |
 | 8 | 单向视线动线 | 同镜默认「自上而下 / 先主后次 / 当前层闭环再进下一层」（`zone` / `layerOrder` 校验，全局盖章标 `global`） | 逻辑主动否定/划除前文时允许叙事回溯（**`[反转回溯]`** + `reverse-strike`） |
 | 9 | 多句出字与便签 | **生理底线永不豁免**：末句 `T_last ≥ max(1.2, 0.5 + 末句字数 / 5.0) s`；双句首句间隔 `≥ max(0.5, 首句字数 / 6.0) s`；便签从主句/上方闭环锚点起 `≤ 1 拍` 弹出且净停留 `T_note ≥ max(1.2, 0.6 + 便签字数 / 5.0) s` | 3 句以上默认 `computeWeightedLineFrames` 加权出字；`≤ 8` 字排比支持 `parallel-beat`；极短对比双句可提 **`[海报齐出]`**（`poster-sync`，仍拒倒序与强检 `T_last`） |
-| 10 | 动效物理手感 | 禁无参 `spring()` 软弹；禁劣质细线火柴人与廉价卡通简笔画；常态阅读窗口文字绝对稳固（禁每拍抖动）；相邻 2～3 镜禁复读同套路 | 曲线、语义出字、几何机关、**Visual Essay 质感剪影/概念舞台**与仅高潮触发的 `AudioReactiveCamera` 均放开创作（详见 [visual.md](references/visual.md) 与 `remotion-motion-aesthetics`）；鼓励提 **`[创意动效]`** 原创惊喜 |
+| 10 | 动效物理与资产边界 | 禁无参 `spring()` 软弹；禁劣质细线火柴人与廉价卡通简笔画；人物与具象物体用外部素材/生图，不用代码 SVG 手搓（缺素材停机，见 `remotion-motion-aesthetics` Floor #5）；文字入场演出窗与阅读稳固窗分离，阅读窗内文字稳固（禁每拍抖动）；相邻 2～3 镜禁复读同套路 | 曲线、语义出字、几何机关、**Visual Essay 概念舞台（具象部分用外部素材）**与仅高潮触发的 `AudioReactiveCamera` 均放开创作（详见 [visual.md](references/visual.md) 与 `remotion-motion-aesthetics`）；鼓励提 **`[创意动效]`** 原创惊喜 |
 
 ---
 
