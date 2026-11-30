@@ -104,16 +104,34 @@ python .agents/skills/music-graphic-video/scripts/check_beats.py --probe storybo
 1. **常驻本地 CC0 触觉池（手稿预设配套，直通复用防劣化）**：
    - `.agents/skills/music-graphic-video/assets/sfx/` 已存放 5 枚归一化至 `-6 dBFS` 的 CC0 成品 WAV（`sfx_marker` / `sfx_pen_scratch` / `sfx_paper_snap` / `sfx_stamp_thud` / `sfx_typewriter`）。
    - **禁止二次走裁剪/淡出**！复用时在 `sfx.csv` 把对应行设为 `passthrough=true`（或直接对 `tactile-sfx-manifest.csv` 跑 `prep_sfx.py`），脚本会零劣化直通复制、实测时长与峰值，并合并写入 `sfx-credits.csv`。
-2. **`@remotion/sfx` 官方开源 MIT 样本（HTTPS 离线缓存）**：
-   - **`@remotion/sfx` 包仅导出 `https://remotion.media/*.wav` 远程 URL 字符串，不内置本地音频**（如 `page-turn.wav`、`whip.wav`、`whoosh.wav`、`shutter-modern.wav`、`switch.wav`）。
-   - 直接在 `sfx.csv` 的 `src` 列填写对应的 `https://remotion.media/...wav` 地址（`license` 填 `MIT`），运行 `prep_sfx.py` 时加 `--allow-license MIT`，脚本会自动下载到临时目录并归一化落盘至 `public/<slug>/sfx/`。本地缓存后运行时**无需依赖 `@remotion/sfx` 包或外网**。
-3. **补充新 CC0 音效**：优先用已安装的 `sound` skill 在 Freesound 检索 CC0，或选用经协议核验的开源 CC0 音效库（如 Kenney.nl CC0 Audio、GitHub [`wyzowl/sfx-kit`](https://github.com/wyzowl/sfx-kit) `CC0 1.0 Universal` 影院转场/冲击/拟音合集）；Pixabay、Mixkit 不是 CC0。
+2. **`@remotion/sfx` 中的 CC0 音效（HTTPS 离线缓存）**：
+   - `@remotion/sfx` 包只导出 `https://remotion.media/*.wav` 远程 URL 字符串，不内置本地音频。包代码是 MIT，**但 MIT 不覆盖音频本身**：[Remotion 文档](https://www.remotion.dev/docs/sfx)要求逐个查看每个音效页面的授权。
+   - 截至 2026-11-30，32 个音效里只有下表 7 个是 CC0。`sfx.csv` 里 `license` 填 `CC0`，`source_url` 填原始出处（不是 remotion.media 地址）：
+
+     | `src`（`sfx.csv`） | 原始素材 | 作者 | `source_url`（原始出处） |
+     |---|---|---|---|
+     | `https://remotion.media/page-turn.wav` | Draw Knife 1（Kenney RPG Audio） | Kenney | `https://kenney.nl/assets/rpg-audio` |
+     | `https://remotion.media/switch.wav` | UI Audio - Switch 35（Kenney UI Audio） | Kenney | `https://kenney.nl/assets/ui-audio` |
+     | `https://remotion.media/mouse-click.wav` | Mouse Click Sound.mp3 | Pixeliota | `https://freesound.org/s/678248/` |
+     | `https://remotion.media/shutter-modern.wav` | DSLR Shutter fast 006.wav | ristooooo1 | `https://freesound.org/s/539136/` |
+     | `https://remotion.media/shutter-old.wav` | Werra.wav | hmilleo | `https://freesound.org/s/409093/` |
+     | `https://remotion.media/whip.wav` | SWSH_Badminton Racquet_Recording_01_JW Audio | JW_Audio | `https://freesound.org/s/838766/` |
+     | `https://remotion.media/whoosh.wav` | Woosh | 1bob | `https://freesound.org/s/831936/` |
+
+   - 其余 25 个（`vine-boom`、`bruh`、`ding`、`record-scratch`、`spongebob-fail`、`minecraft-hurt`、`price-is-right-fail`、`windows-xp-error`、`wilhelm-scream` 等梗音效）Remotion 页面明确写着“没有以 CC0 等自由协议发布”，**一律不用**。
+   - `prep_sfx.py` 会先过许可证门禁再下载到临时目录，归一化后落盘到 `public/<slug>/sfx/`。本地缓存后运行时不依赖 `@remotion/sfx` 包或外网。Remotion 新增音效时，先查对应页面的授权再加进上表。
+3. **补充新 CC0 音效**：优先用已安装的 `sound` skill 检索 CC0，或选用经协议核验的开源 CC0 音效库（如 Kenney.nl CC0 Audio、GitHub [`wyzowl/sfx-kit`](https://github.com/wyzowl/sfx-kit) `CC0 1.0 Universal` 影院转场/冲击/拟音合集）；Pixabay、Mixkit、MIT、CC-BY 都不是 CC0，不入库。
+
+### 授权白名单（`prep_sfx.py` 强制）
+
+- **只接受 CC0**。MIT、CC-BY、BY-NC、Sampling+、Pixabay/Mixkit 等许可证一律拒绝，没有放行开关。
+- **PDM（公共领域标记）需人工核实**：PDM 只是“认为已进入公共领域”的标注，不是作者的 CC0 放弃声明。人工打开来源页确认后，在 `sfx.csv` 的 `pdm_verified` 列填 `true`（单文件模式加 `--pdm-verified`）；未填的 PDM 行会被拒绝。`pdm_verified` 只能由人工填写，Agent 不得自行填写。Internet Archive 的授权字段由上传者自填，即使标 CC0 也要人工看一眼来源页。
 
 ### 批量与单文件处理命令
 
 ```powershell
 # 批量处理（同时支持本地文件、passthrough=true 常驻池直通、https:// 远程样本）
-python .agents/skills/music-graphic-video/scripts/prep_sfx.py --manifest storyboard/<合成名>/sfx.csv --out-dir public/<slug>/sfx --allow-license MIT
+python .agents/skills/music-graphic-video/scripts/prep_sfx.py --manifest storyboard/<合成名>/sfx.csv --out-dir public/<slug>/sfx
 
 # 单文件补充处理并同步更新 sfx-credits.csv
 python .agents/skills/music-graphic-video/scripts/prep_sfx.py downloads/hit.wav -o public/<slug>/sfx/sfx_boom.wav --max 0.80 --license CC0 --source https://freesound.org/s/222517/ --credits public/<slug>/sfx/sfx-credits.csv

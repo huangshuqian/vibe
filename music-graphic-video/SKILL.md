@@ -67,9 +67,9 @@ python .agents/skills/music-graphic-video/scripts/audio_probe.py music/A.mp3 mus
    - 按 `remotion-motion-aesthetics/references/review-checklist.md` A 表自检并返工，把接触表与自检结果写进分镜模板 8.1 节，然后**停下来等导演放行**。放行前不铺写其余镜头，也不渲全片。
 2. **铺写全片 · 隔离开发**：新建 `src/compositions/<Slug>.tsx` 与 `src/compositions/<slug>/`，仅在 `src/compositions/index.ts` 追加一条 `lazyComponent` 懒加载记录（`timeline.ts` 不导入字体/组件）；素材放 `public/<slug>/`；用 `git status` / `git diff --stat` 复核未改动无关合成。使用 `@fontsource/*` 时同步跑 `npm run glyphs -- src/compositions/<slug>`。
 3. **Manifest-First 单源真相**：编写 `src/compositions/<slug>/timeline_manifest.json`（Remotion 组件与全部脚本共用），并补导出 `beatTimeline.ts`；仅将阶段 2 导演已拍板的创意项写入 `creativeOverride`。
-4. **音效入库**：常驻 CC0 触觉池走 `passthrough=true` 直通复用防二次劣化；`@remotion/sfx` 仅导出远程 URL，填 `https://remotion.media/*.wav` + `MIT` 走离线归一化缓存（缓存后运行时无需依赖 `@remotion/sfx`）：
+4. **音效入库（只接受 CC0；PDM 须人工核实后在 `pdm_verified` 列填 `true`）**：常驻 CC0 触觉池走 `passthrough=true` 直通复用防二次劣化；`@remotion/sfx` 只用 [audio.md](references/audio.md) 第 5 节列出的 7 个 CC0 音效，`license` 填 `CC0`、`source_url` 填原始出处，其余梗音效不用：
    ```powershell
-   python .agents/skills/music-graphic-video/scripts/prep_sfx.py --manifest storyboard/<合成名>/sfx.csv --out-dir public/<slug>/sfx --allow-license MIT
+   python .agents/skills/music-graphic-video/scripts/prep_sfx.py --manifest storyboard/<合成名>/sfx.csv --out-dir public/<slug>/sfx
    ```
 5. **四项强制自动门禁（任一红线不通过不得交片预览）**：
    - **类型校验**：`npm run lint`（或 `npx tsc --noEmit`）。
@@ -108,7 +108,7 @@ python .agents/skills/music-graphic-video/scripts/audio_probe.py music/A.mp3 mus
 | 2 | 运镜与安全区 | 核心文案与主体全过程在目标平台安全区内无裁切；特写时无关大标题主动退让；位图宽 `≥ 显示宽 × 最大倍率` | 推拉平移、路径跟随、缩放倍率不设上限（公式见 [visual.md](references/visual.md) 第 6 节） |
 | 3 | 视觉防穿帮 | 分步揭示触发前进度严格为 0（`interpolate` 两端 clamp、圆头描边 0 时隐藏、揭晓元素未触发不挂载）；真实数字与图形同源进度 | 自由设计揭示层次与机关节奏 |
 | 4 | 性能与离线字体 | 100% 离线字体（`@fontsource/* + useLocalFonts` 或 `@remotion/fonts`），无假粗体、无远程字体；重底纹/SVG 滤镜预渲染静态图 | 自由选择适配画风的字族与静态材质 |
-| 5 | 能量反差与拟音 | **`True Peak ≤ -1.0 dBTP` 与音画时长一致永不豁免**；音效尾巴不越切点；仅用 CC0 / 显式允许 MIT 音源；重 Drop 按 `baseTone` 禁落平淡基调/低密度屏（镜头中段 `bg_invert` 放行） | 默认分层混音（重冲击 `-6~-9 dB` / 轻触觉 `-14~-18 dB`）；高潮/顿悟鼓励电影级极简留白风暴眼（`[反差爆点]` + `anti-drop`） |
+| 5 | 能量反差与拟音 | **`True Peak ≤ -1.0 dBTP` 与音画时长一致永不豁免**；音效尾巴不越切点；音源只用 CC0（PDM 须人工核实，MIT/CC-BY 等一律不用）；重 Drop 按 `baseTone` 禁落平淡基调/低密度屏（镜头中段 `bg_invert` 放行） | 默认分层混音（重冲击 `-6~-9 dB` / 轻触觉 `-14~-18 dB`）；高潮/顿悟鼓励电影级极简留白风暴眼（`[反差爆点]` + `anti-drop`） |
 | 6 | 防疲劳与零伪 UI | 零伪数据 UI（无真数字禁编造假分数/假仪表盘/无意义英文 HUD；**真实章节/要点进度导航如 `02 / 05` 不属伪 UI**）；章节启幕页守单焦点（默认不同屏叠正文）；相邻非 `comboGroup` 禁复用同 `layout`；`≥ 150 s` 长片 `≥ 5` 原型且登记顶层 `prototypes`；每 `30–45 s` 宏观换气；单镜综合语速 **`≤ 5.5 字/秒`** | 取消印章次数/隐喻个数/70%留白等写死配额，按「高光稀缺原则」编排；多要点干货章推荐顶部结构化进度导航；交替使用字幕退让与画面一体动态字打破盒状模板；非常规布局提 **`[创意视觉]`**；印刷手稿风见 [preset-editorial-ink.md](references/preset-editorial-ink.md) |
 | 7 | 零电报体与公信力 | **永不豁免**：禁硬删虚词造残句或三字加密缩写；行动/干货卡保留「具体场景 + 具体动作」完整自然汉语；阶段 2 须排查并标红提醒原稿中易遭质疑的伪科学/绝对化断言 | 忠于原意前提下可用 **`[金句提炼]`** 给出锋利口语或温和实证版交导演二选一 |
 | 8 | 单向视线动线 | 同镜默认「自上而下 / 先主后次 / 当前层闭环再进下一层」（`zone` / `layerOrder` 校验，全局盖章标 `global`） | 逻辑主动否定/划除前文时允许叙事回溯（**`[反转回溯]`** + `reverse-strike`） |

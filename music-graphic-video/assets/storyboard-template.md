@@ -69,11 +69,11 @@
 
 ## 5. 音效点位
 
-> 阶段 2 仅规划点位与来源，不下载、不跑 `prep_sfx.py`。常驻 CC0 触觉池走 `passthrough=true` 直通复用；`@remotion/sfx` 填 `https://remotion.media/*.wav` + `MIT` 走离线归一化缓存。
+> 阶段 2 仅规划点位与来源，不下载、不跑 `prep_sfx.py`。音源只用 CC0（PDM 须人工核实后在 `pdm_verified` 列填 `true`）。常驻 CC0 触觉池走 `passthrough=true` 直通复用；`@remotion/sfx` 只用 `references/audio.md` 第 5 节列出的 7 个 CC0 音效，`source_url` 填原始出处。
 
 | # | 时间（秒 / 帧，对齐拍点） | 对应动作 | 分层与音效代号 | 长度上限 | 来源与许可证（`sfx.csv`） | Remotion `volume` |
 |---|---|---|---|---|---|---|
-| 1 | `0.00 s` / `0` | 示例：章节重转场 | 重冲击 · `remotion_pageTurn` | 0.38 s | `https://remotion.media/page-turn.wav`（MIT） | `0.35–0.50` |
+| 1 | `0.00 s` / `0` | 示例：章节重转场 | 重冲击 · `remotion_pageTurn` | 0.38 s | `https://remotion.media/page-turn.wav`（CC0 · Kenney RPG Audio “Draw Knife 1”） | `0.35–0.50` |
 | 2 | `0.50 s` / `15` | 示例：便签弹出 | 轻触觉 · `sfx_paper_snap` | 0.36 s | 常驻 CC0 池（`passthrough=true`） | `0.13–0.20` |
 
 ## 6. 钩子与收尾

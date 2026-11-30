@@ -2,21 +2,26 @@
 # -*- coding: utf-8 -*-
 """Multi-source free SFX toolkit (zero API keys required, pure Python stdlib + ffmpeg).
 
+License policy: CC0 only. PDM (Public Domain Mark) results are labelled "PDM" and must be verified
+by a human on the source page before use (prep_sfx.py rejects PDM rows unless pdm_verified=true).
+CC-BY, BY-NC, Sampling+ and every other license are never searched or offered.
+
 Sources (all free, zero API keys):
   kit:<name>   Offline curated CC0 core kit bundled in assets/cc0-kit/ (6 clips)
   bb:<slug>    Barty-Bart curated CC0 motion-graphics library (103 clips, GitHub raw)
   wz:<id>      wyzowl/sfx-kit studio CC0 1.0 cinema WAV library (320 clips, GitHub raw)
-  fs:<id>      Freesound search & HQ preview download (CC0 / BY / any)
-  ov:<id>      Openverse CC multi-source audio search (CC0 / BY / any)
-  ia:<id>      Internet Archive public-domain / CC0 field & foley audio
+  fs:<id>      Freesound search & HQ preview download (CC0 filter only)
+  ov:<id>      Openverse CC multi-source audio search (CC0 + PDM; PDM needs human verification)
+  ia:<id>      Internet Archive CC0 / PDM audio (uploader-declared license; always verify by hand)
 
 Commands:
   sfx.py kit [query] [-n N]                                List/search bundled CC0 kit + Barty-Bart catalog
   sfx.py wyzowl "<query>" [--category CAT] [-n N]          Search 320 studio CC0 1.0 cinema WAVs (with sync point)
-  sfx.py freesound "<query>" [--license cc0|by|any] [--sort relevance|downloads|rating|short] [-n N] [--urls]
-  sfx.py openverse "<query>" [--license cc0|by|any] [-n N] [--urls]
+  sfx.py freesound "<query>" [--sort relevance|downloads|rating|short] [-n N] [--urls]
+  sfx.py openverse "<query>" [-n N] [--urls]
   sfx.py archive "<query>" [-n N] [--urls]
-  sfx.py search "<query>" [--license cc0|by|any] [-n N] [--offline] [--urls]
+  sfx.py search "<query>" [-n N] [--offline] [--urls]
+  (--license cc0 is still accepted for old commands; it is the only value)
   sfx.py get <out_dir> <key>... [--credits <csv>]          Parallel copy/download any key prefix
   sfx.py inspect <file>...                                 FFmpeg acoustic audit (dur, onset, tail, LUFS, true peak)
   sfx.py --selftest                                        Run offline deterministic self-test
@@ -52,7 +57,8 @@ UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) sound-skill/2.0"}
 CACHE = Path.home() / ".cache" / "sfx-sources"
 INDEX = CACHE / "index.json"
 
-FS_LICENSE = {"cc0": '"Creative Commons 0"', "by": '("Attribution" OR "Creative Commons 0")', "any": None}
+# 授权口径：仅 CC0（Openverse / Internet Archive 另含需人工核实的 PDM）。不提供 BY / any 检索。
+FS_LICENSE = {"cc0": '"Creative Commons 0"'}
 FS_LIC_SHORT = {
     "Creative Commons 0": "CC0",
     "Attribution": "BY",
@@ -65,7 +71,24 @@ FS_SORT = {
     "relevance": "Automatic by relevance",
     "short": "Duration (shortest first)",
 }
-OV_LICENSE = {"cc0": "cc0,pdm", "by": "cc0,pdm,by", "any": None}
+OV_LICENSE = {"cc0": "cc0,pdm"}
+PDM_NOTE = "PDM：须人工打开来源页核实公共领域状态"
+
+
+def openverse_license(raw: str) -> str:
+    """Openverse 的 license 字段如实映射：cc0 → CC0，pdm → PDM（不再把 PDM 标成 CC0）。"""
+    lic = (raw or "?").strip().upper()
+    return {"CC0": "CC0", "PDM": "PDM"}.get(lic, lic)
+
+
+def archive_license(license_url) -> str:
+    """Internet Archive 按 licenseurl 映射：publicdomain/zero → CC0；其余公共领域链接 → PDM（需人工核实）。"""
+    if isinstance(license_url, list):
+        license_url = " ".join(str(x) for x in license_url)
+    url = str(license_url or "").lower()
+    if "publicdomain/zero" in url:
+        return "CC0"
+    return "PDM"
 
 
 def fetch(url: str, timeout: int = 45, tries: int = 3) -> bytes:
@@ -341,7 +364,7 @@ def query_openverse(query: str, license_mode: str = "cc0", limit: int = 8) -> li
             continue
         dur_ms = item.get("duration")
         dur_str = f"{dur_ms / 1000.0:.1f}s" if isinstance(dur_ms, (int, float)) and dur_ms > 0 else "?"
-        lic = (item.get("license") or "?").upper()
+        lic = openverse_license(item.get("license"))
         src = item.get("source") or "openverse"
         tags = ", ".join(t.get("name", "") for t in (item.get("tags") or [])[:5] if isinstance(t, dict))
         rows.append({
@@ -349,7 +372,7 @@ def query_openverse(query: str, license_mode: str = "cc0", limit: int = 8) -> li
             "title": item.get("title") or oid[:12],
             "dur": dur_str,
             "stats": f"src:{src}",
-            "license": "CC0" if lic in ("CC0", "PDM") else lic,
+            "license": lic,
             "author": item.get("creator") or src,
             "source_url": item.get("foreign_landing_url") or audio_url,
             "preview": audio_url,
@@ -376,6 +399,7 @@ def query_archive(query: str, limit: int = 8) -> list[dict]:
         ("fl[]", "creator"),
         ("fl[]", "downloads"),
         ("fl[]", "description"),
+        ("fl[]", "licenseurl"),
         ("rows", str(limit)),
         ("output", "json"),
     ]
@@ -397,8 +421,8 @@ def query_archive(query: str, limit: int = 8) -> list[dict]:
             "key": f"ia:{ident}",
             "title": str(doc.get("title") or ident)[:64],
             "dur": "meta",
-            "stats": f"↓{dl} IA",
-            "license": "CC0/PD",
+            "stats": f"↓{dl} IA·上传者自填授权，需人工核实",
+            "license": archive_license(doc.get("licenseurl")),
             "author": str(creator)[:48],
             "source_url": f"https://archive.org/details/{ident}",
             "preview": f"https://archive.org/details/{ident}",
@@ -487,7 +511,12 @@ def cmd_get(a) -> int:
                 tmp.rename(dst)
 
         lic = r.get("license", "CC0")
-        note = f"credit: {r.get('author', '?')} ({lic})" if lic not in ("CC0", "CC0/PD") else None
+        if lic == "CC0":
+            note = "IA 授权为上传者自填，需人工核实" if src == "ia" else None
+        elif lic == "PDM":
+            note = f"{PDM_NOTE}：{r.get('source_url', '')}"
+        else:
+            note = f"非 CC0（{lic}），不可入库"
         credit_row = {
             "file": dst.name,
             "key": key,
@@ -626,6 +655,17 @@ def selftest() -> int:
         info = inspect_file(out_dir / "kit_whoosh.ogg")
         checks.append(("FFmpeg inspect measures duration & peak", info["dur_s"] > 0.05 and info["peak_dbfs"] is not None))
 
+    checks.append(("Openverse PDM stays PDM (never relabelled CC0)",
+                   openverse_license("pdm") == "PDM" and openverse_license("cc0") == "CC0"
+                   and openverse_license("by") == "BY"))
+    checks.append(("Internet Archive licenseurl mapping (zero → CC0, mark/other PD → PDM)",
+                   archive_license("http://creativecommons.org/publicdomain/zero/1.0/") == "CC0"
+                   and archive_license("https://creativecommons.org/publicdomain/mark/1.0/") == "PDM"
+                   and archive_license(["http://creativecommons.org/licenses/publicdomain/"]) == "PDM"))
+    checks.append(("License search modes locked to CC0 (no BY / any)",
+                   set(FS_LICENSE) == {"cc0"} and set(OV_LICENSE) == {"cc0"}
+                   and "by" not in OV_LICENSE["cc0"].split(",")))
+
     passed = sum(1 for _, ok in checks if ok)
     for name, ok in checks:
         print(f"{'PASS' if ok else 'FAIL'} {name}")
@@ -656,27 +696,27 @@ def main() -> int:
 
     p_fs = sp.add_parser("freesound", help="Search Freesound (zero API key)")
     p_fs.add_argument("query")
-    p_fs.add_argument("--license", choices=FS_LICENSE, default="cc0")
+    p_fs.add_argument("--license", choices=FS_LICENSE, default="cc0", help="CC0 only (kept for old commands)")
     p_fs.add_argument("--sort", choices=FS_SORT, default="relevance")
     p_fs.add_argument("-n", type=int, default=8)
     p_fs.add_argument("-p", "--page", type=int, default=1)
     p_fs.add_argument("--pages", type=int, default=2)
     p_fs.add_argument("--urls", action="store_true")
 
-    p_ov = sp.add_parser("openverse", help="Search Openverse CC multi-source audio (zero API key)")
+    p_ov = sp.add_parser("openverse", help="Search Openverse audio: CC0 + PDM (PDM needs human verification)")
     p_ov.add_argument("query")
-    p_ov.add_argument("--license", choices=OV_LICENSE, default="cc0")
+    p_ov.add_argument("--license", choices=OV_LICENSE, default="cc0", help="CC0 + PDM only (kept for old commands)")
     p_ov.add_argument("-n", type=int, default=8)
     p_ov.add_argument("--urls", action="store_true")
 
-    p_ia = sp.add_parser("archive", help="Search Internet Archive CC0/public-domain audio")
+    p_ia = sp.add_parser("archive", help="Search Internet Archive CC0/PDM audio (uploader-declared; verify by hand)")
     p_ia.add_argument("query")
     p_ia.add_argument("-n", type=int, default=8)
     p_ia.add_argument("--urls", action="store_true")
 
     p_s = sp.add_parser("search", help="Unified search across kit + wyzowl + freesound + openverse")
     p_s.add_argument("query")
-    p_s.add_argument("--license", choices=FS_LICENSE, default="cc0")
+    p_s.add_argument("--license", choices=FS_LICENSE, default="cc0", help="CC0 only (kept for old commands)")
     p_s.add_argument("-n", type=int, default=8)
     p_s.add_argument("--offline", action="store_true", help="Only search offline kit + wyzowl catalogs")
     p_s.add_argument("--urls", action="store_true")
@@ -704,10 +744,10 @@ def main() -> int:
             show(query_wyzowl(a.query, category=a.category, limit=a.n), show_urls=a.urls)
             return 0
         if a.cmd == "freesound":
-            show(query_freesound(a.query, a.license, a.sort, a.n, a.page, a.pages), show_urls=a.urls, show_lic=a.license != "cc0")
+            show(query_freesound(a.query, a.license, a.sort, a.n, a.page, a.pages), show_urls=a.urls)
             return 0
         if a.cmd == "openverse":
-            show(query_openverse(a.query, a.license, a.n), show_urls=a.urls, show_lic=a.license != "cc0")
+            show(query_openverse(a.query, a.license, a.n), show_urls=a.urls)
             return 0
         if a.cmd == "archive":
             show(query_archive(a.query, a.n), show_urls=a.urls)
