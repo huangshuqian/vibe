@@ -43,6 +43,11 @@ ABS_GATE = -70.0     # BS.1770 绝对门限（LUFS）
 SILENCE_DB = -45.0   # 200 ms RMS 低于这个 dBFS 视为静音
 EDGE_SILENCE_DB = -50.0  # 判断开头/结尾静音用（10 ms RMS）
 
+# ── 门禁阈值（唯一数值来源；references/thresholds.md 登记，check_thresholds.py 校验一致）──
+TP_CEILING_DBTP = -1.0       # True Peak 上限（dBTP；--tp-ceiling 默认值，成片 --master 永不豁免）
+AV_MAX_DIFF_FRAMES = 1       # 成片音视频时长差上限（帧）
+TARGET_LUFS = -14.0          # 成片综合响度参考值（LUFS；只用于提示，不是门禁）
+
 
 class ProbeError(Exception):
     pass
@@ -1113,7 +1118,7 @@ def master_check(path: str, ceiling: float, target_lufs: float, fps: int) -> tup
     L.append(f"| 采样峰值 | {_fmt(summary['SP'], 2)} dBFS | — |")
     if info.get("video_duration"):
         diff = info["duration"] - info["video_duration"]
-        ok_len = abs(diff) <= 1.0 / fps + 1e-6
+        ok_len = abs(diff) <= AV_MAX_DIFF_FRAMES / fps + 1e-6
         L.append(f"| 音视频时长差 | {diff * 1000:+.0f} ms | {'正常' if ok_len else '不一致，检查合成时长和音频裁切'} |")
     ok = ok_tp and ok_len
     L.append("")
@@ -1341,13 +1346,13 @@ def main(argv=None) -> int:
     ap.add_argument("--switch-at", type=float, default=0.5, help="两首时，切到 B 的大致位置（占目标时长的比例，默认 0.5）")
     ap.add_argument("--a-start", type=float, help="指定 A 的起播点（秒）")
     ap.add_argument("--b-start", type=float, help="指定 B 的起播点（秒）")
-    ap.add_argument("--tp-ceiling", type=float, default=-1.0, help="True Peak 上限（dBTP，默认 -1.0）")
+    ap.add_argument("--tp-ceiling", type=float, default=TP_CEILING_DBTP, help=f"True Peak 上限（dBTP，默认 {TP_CEILING_DBTP}）")
     ap.add_argument("--fade-out", type=float, default=2.0, help="默认收尾淡出秒数（小节长 1.5～3 s 时改用 1 小节）")
     ap.add_argument("--window", type=float, default=5.0, help="能量表的时间窗（秒，默认 5）")
     ap.add_argument("--out", help="把 Markdown 报告另存到这个文件（自动创建父目录）")
     ap.add_argument("--json", help="把完整数据（拍点、气口、能量表、方案与 remotion 帧参数）存成 JSON（自动创建父目录）")
     ap.add_argument("--master", action="store_true", help="成片复测模式：True Peak、响度、音画时长一致与超限时间段")
-    ap.add_argument("--target-lufs", type=float, default=-14.0, help="成片响度参考值（默认 -14 LUFS，只用于提示）")
+    ap.add_argument("--target-lufs", type=float, default=TARGET_LUFS, help=f"成片响度参考值（默认 {TARGET_LUFS:g} LUFS，只用于提示）")
     ap.add_argument("--selftest", action="store_true", help="用合成信号验算本脚本")
     args = ap.parse_args(argv)
 

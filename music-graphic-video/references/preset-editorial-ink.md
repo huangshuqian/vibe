@@ -25,7 +25,7 @@
   - 爆点 / 定格巨字：`108–144 px`
   - 第一层主金句：`76–98 px`
   - 多句正文阐述：`54–64 px`
-  - 行动便签正文 / 红笔旁批：`44–54 px`（全片正文/便签不低于 `44 px`，极少数辅助标注绝不低于 `40 px`）
+  - 行动便签正文 / 红笔旁批：`44–54 px`（最小字号以 `remotion-motion-aesthetics` Floor #2 为准）
 
 ---
 
@@ -52,7 +52,7 @@
 
 ## 5. 配套常驻手稿触觉拟音池（CC0）
 
-Skill 目录 `.agents/skills/music-graphic-video/assets/sfx/` 已归档 5 枚归一化至 `-6 dBFS` 的 CC0 手稿触觉拟音（附 `tactile-sfx-manifest.csv` 与 `sfx-credits.csv`）：
+Skill 目录 `<SKILL_DIR>/assets/sfx/` 已归档 5 枚按 `SFX_PEAK_DBFS`（[thresholds.md](thresholds.md) 第 5 节）峰值归一化的 CC0 手稿触觉拟音（附 `tactile-sfx-manifest.csv` 与 `sfx-credits.csv`）：
 
 1. `sfx_marker.wav`：粗记号笔扫纸（荧光横扫、版画粗线）
 2. `sfx_pen_scratch.wav`：红笔疾划/打叉（划除旧念、红圈、斜切）
@@ -63,5 +63,5 @@ Skill 目录 `.agents/skills/music-graphic-video/assets/sfx/` 已归档 5 枚归
 复用时**必须走直通模式**（不二次裁剪/淡出），单行命令直接拷贝并生成 `sfx-credits.csv`：
 
 ```powershell
-python .agents/skills/music-graphic-video/scripts/prep_sfx.py --manifest .agents/skills/music-graphic-video/assets/sfx/tactile-sfx-manifest.csv --out-dir public/<slug>/sfx
+python <SKILL_DIR>/scripts/prep_sfx.py --manifest <SKILL_DIR>/assets/sfx/tactile-sfx-manifest.csv --out-dir public/<slug>/sfx
 ```

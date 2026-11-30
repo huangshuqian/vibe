@@ -3,10 +3,10 @@
 // Supports time-based sampling (--every / --times) and exact frame sampling (--frames --fps).
 //
 // Examples:
-//   node .agents/skills/remotion-motion-aesthetics/scripts/contact_sheet.mjs --video out/qa/sample.mp4 --every 2.0 --out out/qa/sheets
-//   node .agents/skills/remotion-motion-aesthetics/scripts/contact_sheet.mjs --video out/qa/sample.mp4 --times 0.8,1.5,14.5,20.8,21.5,34.8,36.2,41.5
-//   node .agents/skills/remotion-motion-aesthetics/scripts/contact_sheet.mjs --video out/qa/sample.mp4 --frames 161,542,1389,2680,3482,5004,6077,8673 --fps 30 --name gate1_keyshots
-//   node .agents/skills/remotion-motion-aesthetics/scripts/contact_sheet.mjs --video out/qa/sample.mp4 --frames 57,61,67,5004,5008,5014 --fps 30 --cols 3 --rows 2 --name motion_check
+//   node <SKILL_DIR>/scripts/contact_sheet.mjs --video out/qa/sample.mp4 --every 2.0 --out out/qa/sheets
+//   node <SKILL_DIR>/scripts/contact_sheet.mjs --video out/qa/sample.mp4 --times 0.8,1.5,14.5,20.8,21.5,34.8,36.2,41.5
+//   node <SKILL_DIR>/scripts/contact_sheet.mjs --video out/qa/sample.mp4 --frames 161,542,1389,2680,3482,5004,6077,8673 --fps 30 --name gate1_keyshots
+//   node <SKILL_DIR>/scripts/contact_sheet.mjs --video out/qa/sample.mp4 --frames 57,61,67,5004,5008,5014 --fps 30 --cols 3 --rows 2 --name motion_check
 
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";

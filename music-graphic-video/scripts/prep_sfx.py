@@ -3,19 +3,24 @@
 """音效预处理：去头尾静音 → 按动作截短 → 5 ms 淡入 + 短淡出 → 峰值归一化 → 48 kHz 立体声 WAV，并记录许可证。
 
 用法：
-  批量（推荐）：python prep_sfx.py --manifest sfx.csv --out-dir public/<合成名>/sfx [--peak -6] [--allow-license MIT]
-  直通复用池：  python prep_sfx.py --manifest assets/sfx/tactile-sfx-manifest.csv --out-dir public/<合成名>/sfx [--passthrough]
+  批量（推荐）：python prep_sfx.py --manifest sfx.csv --out-dir public/<合成名>/sfx [--peak -6]
+  直通复用池：  python prep_sfx.py --manifest <SKILL_DIR>/assets/sfx/tactile-sfx-manifest.csv --out-dir public/<合成名>/sfx [--passthrough]
   单个文件：    python prep_sfx.py 原始.wav -o public/<合成名>/sfx/click.wav --max 0.25 --license CC0 --source URL [--credits public/<合成名>/sfx/sfx-credits.csv]
   自检：        python prep_sfx.py --selftest
 
 清单 CSV 的列（第一行是表头）：
-  name,src,max_len,fade_out,license,source_url,author,note[,passthrough]
+  name,src,max_len,fade_out,license,source_url,author,note[,passthrough][,pdm_verified]
   - name：输出文件名（不带扩展名），例如 stamp_hit
-  - src：本地文件路径，或 https:// 远程样本 URL（如 https://remotion.media/page-turn.wav，需先通过许可证校验再下载到临时目录）
+  - src：本地文件路径、https:// 远程样本 URL（如 https://remotion.media/page-turn.wav，先过许可证校验再下载到临时目录），
+         或 skill:<相对路径>（相对本 skill 目录，按脚本自身位置解析，例如 skill:assets/sfx/sfx_marker.wav）
   - max_len：截短后的最长秒数，按动作给：点击 0.12～0.20、记号笔/划线 0.25～0.35、便签/翻页 0.30～0.50、印章 0.30～0.45、转场/Boom 0.50～0.85
   - fade_out：淡出秒数，留空时取 max_len 的 25%（不超过 0.12 s）
-  - license：只接受 CC0（含 “CC0 1.0”“Creative Commons 0”等写法）；放行 MIT 等需传 --allow-license MIT
+  - license：只接受 CC0（含 “CC0 1.0”“Creative Commons 0”等写法）与 PDM（公共领域标记）。MIT、CC-BY、BY-NC、
+             Pixabay/Mixkit 等其他许可证一律拒绝，没有放行开关
+  - pdm_verified（PDM 必填）：人工打开来源页核实公共领域状态后填 true；未填时 PDM 行被拒绝。只能由人工填写，Agent 不得自行填写
   - passthrough（可选）：设为 true/1/yes/copy 时直接拷贝已处理成品（防二次去静音与二次淡出劣化），仍实测时长与峰值并写入 sfx-credits.csv
+
+sfx-credits.csv 按 file 列合并写入：保留已有行与未知列，只用本次的非空值覆盖（与 sound skill 的 sfx.py 共用同一套列）。
 
 为什么用峰值归一化：BS.1770 的响度按 400 ms 一块来测，短于 0.4 秒的音效测不出有效的综合响度。
 统一到 -6 dBFS 峰值以后，混音电平在 Remotion 里按重冲击（-6~-9 dB）与轻触觉（-14~-18 dB）分层调 volume。
@@ -38,13 +43,30 @@ import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
+from pathlib import Path
 from unittest import mock
 
 FFMPEG = os.environ.get("FFMPEG", "ffmpeg")
 FFPROBE = os.environ.get("FFPROBE", "ffprobe")
-CC0_ALIASES = ("CC0", "CREATIVECOMMONS0", "CCZERO", "PUBLICDOMAINDEDICATION")
-CREDITS_COLS = ["name", "file", "duration", "peak_dbfs", "license", "source_url", "author", "src", "note"]
+# 许可证归一化后（去空格、连字符、下划线、点并转大写）匹配：
+#   CC0：CC0 / CC0 1.0 / CC0 1.0 Universal / Creative Commons 0 / CC Zero / CC0 Public Domain Dedication
+#   PDM：PDM / Public Domain Mark (1.0) / Public Domain / PD / CC0/PD（含义不明确的“CC0/PD”按 PDM 处理，须人工核实）
+_CC0_RE = re.compile(
+    r"^(?:(?:CC0|CCZERO|CREATIVECOMMONS0|CREATIVECOMMONSZERO)(?:10)?(?:UNIVERSAL)?(?:PUBLICDOMAINDEDICATION)?"
+    r"|PUBLICDOMAINDEDICATION)$"
+)
+_PDM_RE = re.compile(r"^(?:PDM|PUBLICDOMAINMARK(?:10)?|PUBLICDOMAIN|PD|CC0/PDM?)$")
+TRUE_VALUES = {"1", "true", "yes", "y"}
+# 本 skill 根目录：按脚本自身位置定位（不依赖 .agents/skills/... 等安装路径，也不依赖当前工作目录）
+SKILL_DIR = Path(__file__).resolve().parent.parent
+SKILL_PREFIX = "skill:"
+# sfx-credits.csv 统一列（与 sound/scripts/sfx.py 的 CREDITS_COLS 保持一致）。
+# 两个脚本都按 file 列合并写入：保留已有行与未知列，只用新条目的非空值覆盖，互相不会丢列。
+CREDITS_COLS = ["name", "file", "duration", "peak_dbfs", "license", "source_url", "author", "title", "key", "src", "note"]
 PASSTHROUGH_TRUE = {"1", "true", "yes", "y", "copy", "passthrough"}
+# ── 门禁阈值（唯一数值来源；references/thresholds.md 登记，check_thresholds.py 校验一致）──
+SFX_PEAK_DBFS = -6.0  # 音效峰值归一化目标（dBFS；--peak 默认值）
+
 HTTP_USER_AGENT = "music-graphic-video-prep-sfx/1.0"
 
 
@@ -76,11 +98,28 @@ def peak_db(path: str) -> float:
     return float(m.group(1))
 
 
-def license_ok(lic: str, allowed: list) -> bool:
+def classify_license(lic: str) -> str | None:
+    """返回 "CC0"、"PDM" 或 None（其他许可证一律拒绝）。"""
     norm = re.sub(r"[\s\-_.]", "", (lic or "").upper())
-    if any(norm.startswith(a) for a in CC0_ALIASES):
-        return True
-    return any(norm == re.sub(r"[\s\-_.]", "", a.upper()) for a in allowed)
+    if _CC0_RE.match(norm):
+        return "CC0"
+    if _PDM_RE.match(norm):
+        return "PDM"
+    return None
+
+
+def license_gate(lic: str, pdm_verified: bool) -> str | None:
+    """许可证门禁：通过返回 None，拒绝返回原因。"""
+    kind = classify_license(lic)
+    if kind is None:
+        return f"许可证“{lic or '（空）'}”不在白名单：只接受 CC0，PDM 需人工核实后放行。换 CC0 素材"
+    if kind == "PDM" and not pdm_verified:
+        return "PDM（公共领域标记）未经人工核实：人工打开来源页确认公共领域状态后，在 pdm_verified 列填 true（Agent 不得自行填写）"
+    return None
+
+
+def _truthy(v) -> bool:
+    return str(v or "").strip().lower() in TRUE_VALUES
 
 
 def is_url(src: str) -> bool:
@@ -196,30 +235,63 @@ def _rel(path: str, start: str | None = None) -> str:
         return path
 
 
-def write_credits(path: str, rows: list) -> None:
+def _credit_key(row: dict) -> str:
+    return (row.get("file") or "").strip() or (row.get("name") or "").strip()
+
+
+def merge_credits(path: str, entries: list) -> None:
+    """按 file 列（缺失时用 name）合并写入 sfx-credits.csv。
+
+    保留已有行和已有表头里的未知列；同一文件的新条目只用非空值覆盖旧值。
+    与 sound/scripts/sfx.py 的同名函数行为一致，两者写同一个 CSV 不会互相丢列。
+    """
+    rows: list = []
+    fields = list(CREDITS_COLS)
+    if os.path.isfile(path):
+        with open(path, "r", encoding="utf-8-sig", newline="") as fh:
+            reader = csv.DictReader(fh)
+            for col in reader.fieldnames or []:
+                if col and col not in fields:
+                    fields.append(col)
+            rows = [{k: v for k, v in r.items() if k} for r in reader]
+    index = {_credit_key(r): i for i, r in enumerate(rows) if _credit_key(r)}
+    for e in entries:
+        for col in e:
+            if col and col not in fields:
+                fields.append(col)
+        k = _credit_key(e)
+        if k and k in index:
+            target = rows[index[k]]
+            for col, val in e.items():
+                if val not in (None, ""):
+                    target[col] = val
+        else:
+            rows.append(dict(e))
+            if k:
+                index[k] = len(rows) - 1
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     with open(path, "w", encoding="utf-8", newline="") as fh:
-        w = csv.DictWriter(fh, fieldnames=CREDITS_COLS)
+        w = csv.DictWriter(fh, fieldnames=fields)
         w.writeheader()
         for r in rows:
-            w.writerow({k: r.get(k, "") for k in CREDITS_COLS})
+            w.writerow({f: r.get(f) or "" for f in fields})
 
 
 def upsert_credit(path: str, entry: dict) -> None:
-    """在单文件模式下创建或按 name 更新 sfx-credits.csv。"""
-    rows = []
-    if os.path.isfile(path):
-        with open(path, "r", encoding="utf-8-sig", newline="") as fh:
-            rows = list(csv.DictReader(fh))
-    replaced = False
-    for idx, r in enumerate(rows):
-        if (r.get("name") or "").strip() == entry.get("name"):
-            rows[idx] = entry
-            replaced = True
-            break
-    if not replaced:
-        rows.append(entry)
-    write_credits(path, rows)
+    """单文件模式：创建或按 file 更新 sfx-credits.csv（合并语义同 merge_credits）。"""
+    merge_credits(path, [entry])
+
+
+def resolve_src(raw_src: str, base: str) -> str:
+    """解析清单里的 src：URL 原样返回；skill:<相对路径> 按本 skill 目录解析；
+    其他相对路径先按清单所在目录、再按当前工作目录查找。"""
+    raw_src = raw_src.strip()
+    if is_url(raw_src) or os.path.isabs(raw_src):
+        return raw_src
+    if raw_src.startswith(SKILL_PREFIX):
+        return str(SKILL_DIR / raw_src[len(SKILL_PREFIX):].lstrip("/\\"))
+    cand = os.path.join(base, raw_src)
+    return cand if os.path.isfile(cand) else (raw_src if os.path.isfile(raw_src) else cand)
 
 
 def _row_passthrough(row: dict, global_passthrough: bool) -> bool:
@@ -229,7 +301,7 @@ def _row_passthrough(row: dict, global_passthrough: bool) -> bool:
     return v in PASSTHROUGH_TRUE
 
 
-def batch(manifest: str, out_dir: str, peak: float, threshold: float, allowed: list,
+def batch(manifest: str, out_dir: str, peak: float, threshold: float,
           credits: str | None, global_passthrough: bool = False) -> int:
     base = os.path.dirname(os.path.abspath(manifest))
     with open(manifest, "r", encoding="utf-8-sig", newline="") as fh:
@@ -249,18 +321,13 @@ def batch(manifest: str, out_dir: str, peak: float, threshold: float, allowed: l
             print(f"| {name} | — | — | — | — | — | {lic} | 拒绝：name 只能用字母、数字、下划线和连字符 |")
             bad += 1
             continue
-        if not license_ok(lic, allowed):
-            print(f"| {name} | — | — | — | — | — | {lic or '（空）'} | 拒绝：不是 CC0，换素材或用 --allow-license 明确放行 |")
+        reject = license_gate(lic, _truthy(r.get("pdm_verified")))
+        if reject:
+            print(f"| {name} | — | — | — | — | — | {lic or '（空）'} | 拒绝：{reject} |")
             bad += 1
             continue
-        raw_src = r["src"].strip()
-        if is_url(raw_src):
-            src = raw_src
-        elif os.path.isabs(raw_src):
-            src = raw_src
-        else:
-            cand = os.path.join(base, raw_src)
-            src = cand if os.path.isfile(cand) else (raw_src if os.path.isfile(raw_src) else cand)
+        is_pdm = classify_license(lic) == "PDM"
+        src = resolve_src(r["src"], base)
         dst = os.path.join(out_dir, f"{name}.wav")
         pt = _row_passthrough(r, global_passthrough)
         try:
@@ -278,13 +345,16 @@ def batch(manifest: str, out_dir: str, peak: float, threshold: float, allowed: l
         gain_str = "0.0 dB" if res["passthrough"] else f"{res['gain']:+.1f} dB"
         print(f"| {name} | {res['before']:.2f} s | {res['after']:.3f} s | {fade_str} | "
               f"{gain_str} | {res['peak']:.1f} dBFS | {lic} | {mode_tag} {_rel(dst)}{warn_suffix} |")
+        note = r.get("note", "") or ""
+        if is_pdm:
+            note = (note + "；" if note else "") + "PDM·已人工核实"
         done.append({"name": name, "file": _rel(dst, out_dir), "duration": f"{res['after']:.3f}",
                      "peak_dbfs": f"{res['peak']:.1f}", "license": lic, "source_url": r.get("source_url", ""),
-                     "author": r.get("author", ""), "src": r["src"], "note": r.get("note", "")})
+                     "author": r.get("author", ""), "src": r["src"], "note": note})
     credits = credits or os.path.join(out_dir, "sfx-credits.csv")
     if done:
-        write_credits(credits, done)
-        print(f"\n来源与许可证记录：{_rel(credits)}")
+        merge_credits(credits, done)
+        print(f"\n来源与许可证记录（合并写入）：{_rel(credits)}")
     return 1 if bad else 0
 
 
@@ -360,28 +430,80 @@ def selftest() -> int:
         os.makedirs(manifest_dir, exist_ok=True)
         manifest = os.path.join(manifest_dir, "sfx.csv")
         with open(manifest, "w", encoding="utf-8", newline="") as fh:
-            fh.write("name,src,max_len,fade_out,license,source_url,author,note,passthrough\n")
-            fh.write("ok_hit,../raw.wav,0.3,,CC0 1.0,https://example.org/1,someone,,\n")
-            fh.write("cwd_hit,raw.wav,0.3,,CC0,https://example.org/3,someone,,\n")
-            fh.write("pt_pool,../hit.wav,0.25,,CC0,https://example.org/4,someone,常驻池直通,true\n")
-            fh.write("bad_lic,../raw.wav,0.3,,Pixabay Content License,https://example.org/2,someone,,\n")
+            fh.write("name,src,max_len,fade_out,license,source_url,author,note,passthrough,pdm_verified\n")
+            fh.write("ok_hit,../raw.wav,0.3,,CC0 1.0,https://example.org/1,someone,,,\n")
+            fh.write("cwd_hit,raw.wav,0.3,,CC0,https://example.org/3,someone,,,\n")
+            fh.write("pt_pool,../hit.wav,0.25,,CC0,https://example.org/4,someone,常驻池直通,true,\n")
+            fh.write("bad_lic,../raw.wav,0.3,,Pixabay Content License,https://example.org/2,someone,,,\n")
+            fh.write("mit_lic,../raw.wav,0.3,,MIT,https://remotion.media/vine-boom.wav,someone,,,\n")
+            fh.write("pdm_raw,../raw.wav,0.3,,PDM,https://example.org/5,someone,,,\n")
+            fh.write("pdm_ok,../raw.wav,0.3,,Public Domain Mark 1.0,https://example.org/6,someone,,,true\n")
         out_dir = os.path.join(d, "sfx")
         devnull = open(os.devnull, "w", encoding="utf-8", errors="replace")
         stdout, sys.stdout = sys.stdout, devnull
         old_cwd = os.getcwd()
         try:
             os.chdir(d)
-            code = batch(manifest, out_dir, -6.0, -50.0, [], None)
+            code = batch(manifest, out_dir, -6.0, -50.0, None)
         finally:
             os.chdir(old_cwd)
             sys.stdout = stdout
             devnull.close()
-        check("许可证过滤与批量直通", code == 1 and os.path.isfile(os.path.join(out_dir, "ok_hit.wav"))
-              and os.path.isfile(os.path.join(out_dir, "cwd_hit.wav"))
-              and os.path.isfile(os.path.join(out_dir, "pt_pool.wav"))
-              and not os.path.isfile(os.path.join(out_dir, "bad_lic.wav")),
-              "清单相对路径、CWD 回退与 passthrough 直通均成功写入，Pixabay 许可证被拒绝")
+        exists = lambda n: os.path.isfile(os.path.join(out_dir, f"{n}.wav"))  # noqa: E731
+        check("许可证过滤与批量直通", code == 1 and exists("ok_hit") and exists("cwd_hit") and exists("pt_pool")
+              and not exists("bad_lic") and not exists("mit_lic"),
+              "清单相对路径、CWD 回退与 passthrough 直通均成功写入，Pixabay 与 MIT 许可证被拒绝")
+        check("PDM 人工核实门禁", not exists("pdm_raw") and exists("pdm_ok"),
+              "未填 pdm_verified 的 PDM 被拒绝，pdm_verified=true 的 PDM 放行")
         check("来源记录", os.path.isfile(os.path.join(out_dir, "sfx-credits.csv")), "生成 sfx-credits.csv")
+
+        # sfx-credits.csv 合并：先放一行 sfx.py 风格记录（含未知列），再跑两次不同清单，旧行与旧列都必须保留
+        merge_dir = os.path.join(d, "merge_out")
+        os.makedirs(merge_dir, exist_ok=True)
+        merge_cred = os.path.join(merge_dir, "sfx-credits.csv")
+        with open(merge_cred, "w", encoding="utf-8", newline="") as fh:
+            fh.write("file,key,title,license,author,source_url,extra_col\n")
+            fh.write("kit_whoosh.ogg,kit:whoosh,[whoosh] Whoosh,CC0,qubodup,https://freesound.org/people/qubodup/sounds/60013/,keep-me\n")
+        m1 = os.path.join(d, "m1.csv")
+        m2 = os.path.join(d, "m2.csv")
+        with open(m1, "w", encoding="utf-8", newline="") as fh:
+            fh.write("name,src,max_len,fade_out,license,source_url,author,note,passthrough\n")
+            fh.write("pool_marker,skill:assets/sfx/sfx_marker.wav,,,CC0,https://freesound.org/s/428338/,fs,常驻池,true\n")
+        with open(m2, "w", encoding="utf-8", newline="") as fh:
+            fh.write("name,src,max_len,fade_out,license,source_url,author,note,passthrough\n")
+            fh.write(f"proj_hit,{raw},0.3,,CC0,https://example.org/7,someone,本片,\n")
+        devnull = open(os.devnull, "w", encoding="utf-8", errors="replace")
+        stdout, sys.stdout = sys.stdout, devnull
+        try:
+            c1 = batch(m1, merge_dir, -6.0, -50.0, None)
+            c2 = batch(m2, merge_dir, -6.0, -50.0, None)
+        finally:
+            sys.stdout = stdout
+            devnull.close()
+        with open(merge_cred, "r", encoding="utf-8", newline="") as fh:
+            reader = csv.DictReader(fh)
+            cols = reader.fieldnames or []
+            by_file = {r["file"]: r for r in reader}
+        old = by_file.get("kit_whoosh.ogg", {})
+        check("credits 合并不丢行不丢列",
+              c1 == 0 and c2 == 0 and set(by_file) == {"kit_whoosh.ogg", "pool_marker.wav", "proj_hit.wav"}
+              and old.get("key") == "kit:whoosh" and old.get("extra_col") == "keep-me"
+              and by_file["proj_hit.wav"].get("duration") and "extra_col" in cols and "duration" in cols,
+              f"两次批量后共 {len(by_file)} 行，sfx.py 旧行的 key/title/extra_col 保留，列={','.join(cols)}")
+        check("skill: 前缀按脚本位置解析常驻池", os.path.isfile(os.path.join(merge_dir, "pool_marker.wav"))
+              and resolve_src("skill:assets/sfx/sfx_marker.wav", d) == str(SKILL_DIR / "assets/sfx/sfx_marker.wav"),
+              f"skill:assets/sfx/sfx_marker.wav → {SKILL_DIR / 'assets/sfx/sfx_marker.wav'}（与当前工作目录无关）")
+
+    lic_cases = {
+        "CC0": "CC0", "CC0 1.0": "CC0", "CC0-1.0 Universal": "CC0", "Creative Commons 0": "CC0",
+        "CC0 Public Domain Dedication": "CC0", "PDM": "PDM", "Public Domain Mark 1.0": "PDM",
+        "CC0/PD": "PDM", "MIT": None, "CC-BY 4.0": None, "Attribution": None, "BY-NC": None,
+        "Pixabay Content License": None, "": None,
+    }
+    bad_cases = {k: classify_license(k) for k, v in lic_cases.items() if classify_license(k) != v}
+    check("许可证归一化白名单", not bad_cases,
+          "CC0 各写法 → CC0；PDM / Public Domain Mark / CC0/PD → PDM；MIT、BY、BY-NC、Pixabay → 拒绝"
+          + (f"（不符：{bad_cases}）" if bad_cases else ""))
     passed = sum(results)
     print(f"\n{passed}/{len(results)} 项通过")
     return 0 if passed == len(results) else 1
@@ -397,7 +519,9 @@ def main(argv=None) -> int:
     ap.add_argument("-o", "--output", help="单个文件模式：输出 WAV 路径")
     ap.add_argument("--max", type=float, help="单个文件模式：截短后的最长秒数（--passthrough 时可省略）")
     ap.add_argument("--fade-out", type=float, help="单个文件模式：淡出秒数（默认 max 的 25%%，不超过 0.12 s）")
-    ap.add_argument("--license", default="", help="单个文件模式：许可证（只接受 CC0，MIT 等需配 --allow-license）")
+    ap.add_argument("--license", default="", help="单个文件模式：许可证（只接受 CC0；PDM 需配 --pdm-verified）")
+    ap.add_argument("--pdm-verified", action="store_true",
+                    help="单个文件模式：PDM 素材已由人工核实来源页的公共领域状态（只能由人工确认后添加）")
     ap.add_argument("--source", default="", help="单个文件模式：来源网址（写进日志与 credits）")
     ap.add_argument("--author", default="", help="单个文件模式：作者信息（写入 --credits 时使用）")
     ap.add_argument("--note", default="", help="单个文件模式：备注（写入 --credits 时使用）")
@@ -406,9 +530,8 @@ def main(argv=None) -> int:
     ap.add_argument("--credits", help="来源记录 CSV 路径（批量模式默认 <out-dir>/sfx-credits.csv；单文件模式传入时追加/更新）")
     ap.add_argument("--passthrough", action="store_true",
                     help="直通复用已处理成品（防二次去静音/二次淡出劣化，仍校验时长与峰值并写入 credits）")
-    ap.add_argument("--peak", type=float, default=-6.0, help="峰值归一化目标（dBFS，默认 -6）")
+    ap.add_argument("--peak", type=float, default=SFX_PEAK_DBFS, help=f"峰值归一化目标（dBFS，默认 {SFX_PEAK_DBFS:g}）")
     ap.add_argument("--threshold", type=float, default=-50.0, help="判定静音的阈值（dB，默认 -50）")
-    ap.add_argument("--allow-license", action="append", default=[], help="额外放行的许可证名称（如 MIT，需要用户同意）")
     ap.add_argument("--selftest", action="store_true", help="用合成音效验算本脚本")
     args = ap.parse_args(argv)
     for tool in (FFMPEG, FFPROBE):
@@ -421,15 +544,18 @@ def main(argv=None) -> int:
         if args.manifest:
             if not args.out_dir:
                 ap.error("批量模式需要 --out-dir")
-            return batch(args.manifest, args.out_dir, args.peak, args.threshold, args.allow_license,
+            return batch(args.manifest, args.out_dir, args.peak, args.threshold,
                          args.credits, args.passthrough)
         if not (args.src and args.output and (args.max or args.passthrough)):
             ap.error("单个文件模式需要：源文件、-o 输出路径、--max 秒数（或 --passthrough）；或者用 --manifest 批量处理")
-        if not license_ok(args.license, args.allow_license):
-            print(f"拒绝：许可证“{args.license or '（空）'}”不是 CC0。换素材，或者经用户同意后用 --allow-license 放行。",
-                  file=sys.stderr)
+        reject = license_gate(args.license, args.pdm_verified)
+        if reject:
+            print(f"拒绝：{reject}。", file=sys.stderr)
             return 1
-        res = process_or_copy(args.src, args.output, args.max, args.fade_out, args.peak, args.threshold, args.passthrough)
+        if classify_license(args.license) == "PDM":
+            args.note = (args.note + "；" if args.note else "") + "PDM·已人工核实"
+        src = resolve_src(args.src, os.getcwd())
+        res = process_or_copy(src, args.output, args.max, args.fade_out, args.peak, args.threshold, args.passthrough)
         mode_lbl = "直通复制" if res["passthrough"] else f"{res['before']:.2f} s → {res['after']:.3f} s，淡出 {res['fade_out']:.3f} s，增益 {res['gain']:+.1f} dB"
         warn_lbl = f"（⚠ {res['warn']}）" if res.get("warn") else ""
         print(f"{args.output}：{mode_lbl}，峰值 {res['peak']:.1f} dBFS，许可证 {args.license}"

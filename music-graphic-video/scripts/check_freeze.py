@@ -8,11 +8,11 @@
                          [--allow 31.2-33.6 --allow 58-60.4] [--allow-limit 2.5] [--noise=-55dB] [--fps 30]
   python check_freeze.py --selftest
 
-规则（对应 SKILL.md 红线 1）：
-- 全片任何画面完全静止不超过 --limit 秒（默认 1.5）。
-- 开头 --hook 秒（默认 15）内不超过 --hook-limit 秒（默认 1.0）。
-- 用 --allow（秒区间，如 31.2-33.6）或 --manifest 自动导入的 role="freeze" 区间，静止上限放宽到 --allow-limit 秒（默认 2.5）。
-- 若 --manifest 含持续 ≥ 1.5 s 的 role="freeze" 镜头但视频实际检出 0 段静止，自动给出防“动态纸纹/微泵致盲假通过”警告。
+规则（对应 SKILL.md 红线 1；默认值见下方“门禁阈值”常量，文档侧见 references/thresholds.md）：
+- 全片任何画面完全静止不超过 --limit 秒（默认 FREEZE_LIMIT_SEC）。
+- 开头 --hook 秒（默认 HOOK_WINDOW_SEC）内不超过 --hook-limit 秒（默认 HOOK_FREEZE_LIMIT_SEC）。
+- 用 --allow（秒区间，如 31.2-33.6）或 --manifest 自动导入的 role="freeze" 区间，静止上限放宽到 --allow-limit 秒（默认 FREEZE_ALLOW_LIMIT_SEC）。
+- 若 --manifest 含持续 ≥ FREEZE_LIMIT_SEC 的 role="freeze" 镜头但视频实际检出 0 段静止，自动给出防“动态纸纹/微泵致盲假通过”警告。
 
 原理：ffmpeg 的 freezedetect 滤镜把每一帧和“静止开始时的参考帧”比较，差异低于 --noise 就算没动，
 所以缓慢的推拉镜头会在累计出可见变化后被判为“在动”。
@@ -40,6 +40,13 @@ import tempfile
 
 FFMPEG = os.environ.get("FFMPEG", "ffmpeg")
 FFPROBE = os.environ.get("FFPROBE", "ffprobe")
+
+# ── 门禁阈值（唯一数值来源；references/thresholds.md 登记，check_thresholds.py 校验一致）──
+FREEZE_LIMIT_SEC = 1.5           # 全片任意画面完全静止上限（秒；--limit 默认值）
+HOOK_WINDOW_SEC = 15.0           # 钩子区长度（秒；--hook 默认值）
+HOOK_FREEZE_LIMIT_SEC = 1.0      # 钩子区静止上限（秒；--hook-limit 默认值）
+FREEZE_ALLOW_LIMIT_SEC = 2.5     # role="freeze" / --allow 区间放宽后的静止上限（秒；--allow-limit 默认值）
+FREEZE_NOISE = "-55dB"           # freezedetect 判定“没动”的差异门限（--noise 默认值）
 
 
 def fail(msg: str) -> int:
@@ -142,15 +149,15 @@ def load_manifest_freezes(path: str, fps_override: int | None = None) -> tuple[i
 
 
 def check_blind_warning(manifest_freezes: list[dict], rows: list) -> str | None:
-    """当 manifest 含持续 >= 1.5s 的 role='freeze' 镜头但视频实际检出 0 段静止时，输出防盲测警告。"""
+    """当 manifest 含持续 >= FREEZE_LIMIT_SEC 的 role='freeze' 镜头但视频实际检出 0 段静止时，输出防盲测警告。"""
     if rows or not manifest_freezes:
         return None
-    long_freezes = [f for f in manifest_freezes if f["duration"] >= 1.5]
+    long_freezes = [f for f in manifest_freezes if f["duration"] >= FREEZE_LIMIT_SEC]
     if not long_freezes:
         return None
     desc = "、".join(f"{f['id']}（{f['start']:.2f}–{f['end']:.2f} s，{f['duration']:.2f} s）" for f in long_freezes)
     return (
-        f"⚠ 警告（防假通过）：分镜清单中存在持续 ≥ 1.5 s 的 role=\"freeze\" 定格镜头（{desc}），"
+        f"⚠ 警告（防假通过）：分镜清单中存在持续 ≥ {FREEZE_LIMIT_SEC} s 的 role=\"freeze\" 定格镜头（{desc}），"
         "但视频实际检出 0 段静止区间！画面可能开启了动态纸纹（Boiling Texture）或持续相机微泵（AudioReactiveCamera）"
         "导致 freezedetect 失效。\n"
         "  建议：阶段 3 低清抽检时，在 Remotion 预览渲染中通过 --props='{\"freezeCheckMode\":true}' "
@@ -249,14 +256,16 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="静止画面检测（freezedetect）")
     ap.add_argument("video", nargs="?", help="预览或成片（建议先用 Remotion --scale=0.5 渲一个低清预览）")
     ap.add_argument("--manifest", help="分镜清单 timeline_manifest.json：自动导入 role=\"freeze\" 区间为允许定格，并在 0 检出时提示防盲测警告")
-    ap.add_argument("--limit", type=float, default=1.5, help="全片静止上限（秒，默认 1.5）")
-    ap.add_argument("--hook", type=float, default=15.0, help="钩子区长度（秒，默认 15）")
-    ap.add_argument("--hook-limit", type=float, default=1.0, help="钩子区静止上限（秒，默认 1.0）")
+    ap.add_argument("--limit", type=float, default=FREEZE_LIMIT_SEC, help=f"全片静止上限（秒，默认 {FREEZE_LIMIT_SEC}）")
+    ap.add_argument("--hook", type=float, default=HOOK_WINDOW_SEC, help=f"钩子区长度（秒，默认 {HOOK_WINDOW_SEC:g}）")
+    ap.add_argument("--hook-limit", type=float, default=HOOK_FREEZE_LIMIT_SEC,
+                    help=f"钩子区静止上限（秒，默认 {HOOK_FREEZE_LIMIT_SEC}）")
     ap.add_argument("--allow", type=parse_range, action="append", default=[],
                     help="登记的爆点定格区间，格式为 开始-结束（秒），可重复，例如 --allow 31.2-33.6")
-    ap.add_argument("--allow-limit", type=float, default=2.5, help="爆点定格的静止上限（秒，默认 2.5）")
-    ap.add_argument("--noise", default="-55dB",
-                    help="判定为“没动”的差异阈值（默认 -55dB）。负数要写成 --noise=-60dB，否则会被当成参数名")
+    ap.add_argument("--allow-limit", type=float, default=FREEZE_ALLOW_LIMIT_SEC,
+                    help=f"爆点定格的静止上限（秒，默认 {FREEZE_ALLOW_LIMIT_SEC}）")
+    ap.add_argument("--noise", default=FREEZE_NOISE,
+                    help=f"判定为“没动”的差异阈值（默认 {FREEZE_NOISE}）。负数要写成 --noise=-60dB，否则会被当成参数名")
     ap.add_argument("--fps", type=int, default=None, help="用于换算帧号（默认读取 manifest.fps 或 30）")
     ap.add_argument("--selftest", action="store_true", help="用合成视频验算本脚本")
     args = ap.parse_args(argv)

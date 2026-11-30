@@ -1,4 +1,5 @@
-name,src,max_len,fade_out,license,source_url,author,note,passthrough
-sfx_marker,.agents/skills/music-graphic-video/assets/sfx/sfx_marker.wav,0.32,0.05,CC0,https://freesound.org/s/428338/,Freesound CC0 (fs:428338),示例：直通复用常驻 CC0 触觉池（不二次裁剪/淡出）,true
-example_boom,downloads/example_boom.mp3,0.80,0.12,CC0,https://freesound.org/s/（换成真实地址）,作者名,示例：本地下载 CC0 重冲击归一化,false
-remotion_pageTurn,https://remotion.media/page-turn.wav,0.38,0.06,MIT,https://remotion.media/page-turn.wav,@remotion/sfx,示例：远程 HTTPS MIT 样本（需加 --allow-license MIT）,false
+name,src,max_len,fade_out,license,source_url,author,note,passthrough,pdm_verified
+sfx_marker,skill:assets/sfx/sfx_marker.wav,0.32,0.05,CC0,https://freesound.org/s/428338/,Freesound CC0 (fs:428338),示例：直通复用常驻 CC0 触觉池（不二次裁剪/淡出）,true,
+example_boom,downloads/example_boom.mp3,0.80,0.12,CC0,https://freesound.org/s/（换成真实地址）,作者名,示例：本地下载 CC0 重冲击归一化,false,
+remotion_pageTurn,https://remotion.media/page-turn.wav,0.38,0.06,CC0,https://kenney.nl/assets/rpg-audio,Kenney · Draw Knife 1（经 @remotion/sfx 分发）,示例：@remotion/sfx 中的 CC0 音效（只用 audio.md 第 5 节列出的 7 个）,false,
+example_pdm,downloads/example_pdm.wav,0.50,0.10,PDM,https://openverse.org/audio/（换成真实地址）,作者名,示例：PDM 须人工核实来源页后由人工把 pdm_verified 改成 true，未改前会被拒绝,false,false

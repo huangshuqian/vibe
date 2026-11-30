@@ -1,0 +1,13 @@
+# Python 缓存
+__pycache__/
+*.py[cod]
+
+# 本机私人配置（代理 / 网络排障笔记、本地密钥等），只留在本机，不进仓库
+.env
+.env.*
+*.local.md
+*.local.json
+*.local.yaml
+local/
+sound/references/local-setup.md
+sound/scripts/clash_freesound.py

@@ -4,8 +4,8 @@ All audio files bundled in `assets/cc0-kit/` are dedicated to the Public Domain 
 
 | File | Category | Original Title | Creator | License | Source |
 |---|---|---|---|---|---|
-| `whoosh.ogg` | whoosh | Whoosh | qubodup | CC0 1.0 | https://freesound.org/ |
-| `click.ogg` | click | Classic Click | adh.dreaming | CC0 1.0 | https://freesound.org/ |
+| `whoosh.ogg` | whoosh | Whoosh | qubodup | CC0 1.0 | https://freesound.org/people/qubodup/sounds/60013/ |
+| `click.ogg` | click | Classic Click | adh.dreaming | CC0 1.0 | https://freesound.org/people/adh.dreaming/sounds/671105/ |
 | `pop.ogg` | pop | POP SFX Neutral | ethernel0 | CC0 1.0 | https://freesound.org/people/ethernel0/sounds/776016/ |
 | `riser.ogg` | riser | Cinematic Riser #3 subtle | BeaconStudio | CC0 1.0 | https://freesound.org/people/BeaconStudio/sounds/859482/ |
 | `impact.ogg` | impact | soft_impact3 | peoplearehappy | CC0 1.0 | https://freesound.org/people/peoplearehappy/sounds/841274/ |
