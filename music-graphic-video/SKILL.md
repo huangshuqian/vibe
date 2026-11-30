@@ -11,7 +11,7 @@ description: 无旁白、仅靠 BGM 推进的任意风格图文短视频 Remotio
 > - **锁死下限**：守死生理阅读时长、拍点同步、True Peak、零伪数据 UI、零电报体、防软弹/禁劣质火柴人与防审美疲劳底线；
 > - **放开上限**：取消写死的印章次数/隐喻配额，风格预设可插拔，支持「**纯动力学排版**」与「**Visual Essay 概念短片（一镜一概念舞台 + 外部素材剪影与电影光影 + 字幕克制退让）**」双视觉范式（审美与动效细节搭配 `remotion-motion-aesthetics` skill）；鼓励在阶段 2 用 6 类 **`[创意*]`** 标签向导演提出原创惊喜；仅获导演拍板后方可写入 `creativeOverride`（含 `reason`），**严禁 Agent 擅自写 `creativeOverride` 绕过报错**。
 
-所有命令均在仓库根目录用单行 `python` 执行（兼容 Windows PowerShell，不使用多行续行符）。
+所有命令均在仓库根目录用单行 `python` 执行（兼容 Windows PowerShell，不使用多行续行符）。命令里的 `<SKILL_DIR>` 指本 SKILL.md 所在目录，按实际安装位置替换（例如 `.agents/skills/music-graphic-video`）；同级 skill 写作 `<SKILL_DIR>/../<skill 名>`。脚本按自身位置（`Path(__file__)`）定位 skill 内的资源，不依赖安装路径或当前工作目录；`sfx.csv` 里引用本 skill 自带素材时用 `skill:<相对路径>`（如 `skill:assets/sfx/sfx_marker.wav`）。
 
 ## 开工前
 
@@ -38,7 +38,7 @@ description: 无旁白、仅靠 BGM 推进的任意风格图文短视频 Remotio
 只做分析，不写合成代码、不下载音效。脚本自动创建输出父目录，并在 `bgm_probe.json` 导出结构化 `plan.remotion`、`bar_phase` 与 `ambiguous`：
 
 ```powershell
-python .agents/skills/music-graphic-video/scripts/audio_probe.py music/A.mp3 music/B.mp3 --target 60 --fps 30 --out storyboard/<合成名>/bgm_probe.md --json storyboard/<合成名>/bgm_probe.json
+python <SKILL_DIR>/scripts/audio_probe.py music/A.mp3 music/B.mp3 --target 60 --fps 30 --out storyboard/<合成名>/bgm_probe.md --json storyboard/<合成名>/bgm_probe.json
 ```
 
 向用户汇报并确认：音量系数（只压不抬，系数 ≤ 1）、A 起播点与前 15 秒相对响度、切歌与等功率交叉淡化（单曲可略）、乐句末尾收尾与淡出、需听辨的低置信 BPM/半倍速/小节首拍。细则见 [references/audio.md](references/audio.md)。
@@ -49,7 +49,7 @@ python .agents/skills/music-graphic-video/scripts/audio_probe.py music/A.mp3 mus
 
 1. **先导出合成时间轴绝对帧表（严禁手填近似秒数）**：
    ```powershell
-   python .agents/skills/music-graphic-video/scripts/check_beats.py --probe storyboard/<合成名>/bgm_probe.json --track A:from=<aFrom>,trim=<aTrim>,dur=<aDur> --track B:from=<bFrom>,trim=<bTrim>,dur=<bDur> --fps 30 --emit-beat-map storyboard/<合成名>/beat_map.json
+   python <SKILL_DIR>/scripts/check_beats.py --probe storyboard/<合成名>/bgm_probe.json --track A:from=<aFrom>,trim=<aTrim>,dur=<aDur> --track B:from=<bFrom>,trim=<bTrim>,dur=<bDur> --fps 30 --emit-beat-map storyboard/<合成名>/beat_map.json
    ```
    （单曲去掉 `--track B:...`；分镜所有切镜与 `cue` 帧必须取自 `beat_map.json`。）
 2. **一页定视觉系统与构图原型库**：色板、顶层基调极性 `baseTone: "light" | "dark"`、离线字体与字号阶梯、材质层次、统一阻尼曲线、动效词汇与 `prototypes` 骨架清单（≥ 150 s 长片 ≥ 5 种；≤ 60 s 短片按需精简）。
@@ -62,29 +62,29 @@ python .agents/skills/music-graphic-video/scripts/audio_probe.py music/A.mp3 mus
    - 渲低清预览，生成 4×2 带时间戳接触表；含文字入场或后词推进的镜头再抽入场第 0 / 4 / 10 帧成对图：
      ```powershell
      npx remotion render <合成id> out/qa/<合成名>-gate1.mp4 --scale=0.5
-     node .agents/skills/remotion-motion-aesthetics/scripts/contact_sheet.mjs --video out/qa/<合成名>-gate1.mp4 --frames <代表镜帧号,逗号分隔> --fps 30 --name gate1_keyshots
+     node <SKILL_DIR>/../remotion-motion-aesthetics/scripts/contact_sheet.mjs --video out/qa/<合成名>-gate1.mp4 --frames <代表镜帧号,逗号分隔> --fps 30 --name gate1_keyshots
      ```
    - 按 `remotion-motion-aesthetics/references/review-checklist.md` A 表自检并返工，把接触表与自检结果写进分镜模板 8.1 节，然后**停下来等导演放行**。放行前不铺写其余镜头，也不渲全片。
 2. **铺写全片 · 隔离开发**：新建 `src/compositions/<Slug>.tsx` 与 `src/compositions/<slug>/`，仅在 `src/compositions/index.ts` 追加一条 `lazyComponent` 懒加载记录（`timeline.ts` 不导入字体/组件）；素材放 `public/<slug>/`；用 `git status` / `git diff --stat` 复核未改动无关合成。使用 `@fontsource/*` 时同步跑 `npm run glyphs -- src/compositions/<slug>`。
 3. **Manifest-First 单源真相**：编写 `src/compositions/<slug>/timeline_manifest.json`（Remotion 组件与全部脚本共用），并补导出 `beatTimeline.ts`；仅将阶段 2 导演已拍板的创意项写入 `creativeOverride`。
 4. **音效入库（只接受 CC0；PDM 须人工核实后在 `pdm_verified` 列填 `true`）**：常驻 CC0 触觉池走 `passthrough=true` 直通复用防二次劣化；`@remotion/sfx` 只用 [audio.md](references/audio.md) 第 5 节列出的 7 个 CC0 音效，`license` 填 `CC0`、`source_url` 填原始出处，其余梗音效不用：
    ```powershell
-   python .agents/skills/music-graphic-video/scripts/prep_sfx.py --manifest storyboard/<合成名>/sfx.csv --out-dir public/<slug>/sfx
+   python <SKILL_DIR>/scripts/prep_sfx.py --manifest storyboard/<合成名>/sfx.csv --out-dir public/<slug>/sfx
    ```
 5. **四项强制自动门禁（任一红线不通过不得交片预览）**：
    - **类型校验**：`npm run lint`（或 `npx tsc --noEmit`）。
    - **节拍、能量、构图与语速质检**：
      ```powershell
-     python .agents/skills/music-graphic-video/scripts/check_beats.py --probe storyboard/<合成名>/bgm_probe.json --manifest src/compositions/<slug>/timeline_manifest.json --emit-ts src/compositions/<slug>/beatTimeline.ts --out storyboard/<合成名>/beat_audit.md
+     python <SKILL_DIR>/scripts/check_beats.py --probe storyboard/<合成名>/bgm_probe.json --manifest src/compositions/<slug>/timeline_manifest.json --emit-ts src/compositions/<slug>/beatTimeline.ts --out storyboard/<合成名>/beat_audit.md
      ```
    - **离线字形扫描**（推荐传 `@fontsource` 字重 CSS，慎用裸目录混入未导入字重）：
      ```powershell
-     python .agents/skills/music-graphic-video/scripts/check_glyphs.py --font @fontsource/noto-serif-sc/700.css --font @fontsource/noto-sans-sc/700.css src/compositions/<slug>
+     python <SKILL_DIR>/scripts/check_glyphs.py --font @fontsource/noto-serif-sc/700.css --font @fontsource/noto-sans-sc/700.css src/compositions/<slug>
      ```
    - **静止画面检测（含 `freezeCheckMode` QA 安全锁）**：若开启了动态纸纹或持续相机微泵，阶段 3 渲低清预览时通过 `freezeCheckMode: true` 临时关闭动态噪点与持续微泵防盲测（PowerShell 推荐传 JSON 文件 `--props=out/qa/freeze-check.json` 或转义 `--props='{\"freezeCheckMode\":true}'`），再用 `--manifest` 自动导入 `role: "freeze"` 区间（`--allow` 手填格式为秒区间如 `31.2-33.6`；超 2 分钟长片可用 `--frames=<起>-<止>` 分段抽检）：
      ```powershell
      npx remotion render <合成id> out/qa/<合成名>-preview.mp4 --scale=0.5 --props=out/qa/freeze-check.json
-     python .agents/skills/music-graphic-video/scripts/check_freeze.py out/qa/<合成名>-preview.mp4 --manifest src/compositions/<slug>/timeline_manifest.json
+     python <SKILL_DIR>/scripts/check_freeze.py out/qa/<合成名>-preview.mp4 --manifest src/compositions/<slug>/timeline_manifest.json
      ```
 6. **全片接触表与 Studio 预览**：全片拼装后用 `contact_sheet.mjs --video out/qa/<合成名>-preview.mp4 --every 2` 抽全片接触表（Floor #7 第二阶段，写进分镜模板 8.3 节）；后台启动 `npm run dev`（不阻塞会话），附按帧抽查清单（钩子、运镜首末帧、触发前一帧、`changes[]`、`macroShift`、每项 `[INFO · 已批准创意]` 定向验收帧、切歌与结尾 3 秒）；本阶段**不渲正式成片**，等用户审片。
 
@@ -94,7 +94,7 @@ python .agents/skills/music-graphic-video/scripts/audio_probe.py music/A.mp3 mus
 2. **正式成片渲染（严禁开启 `freezeCheckMode`，必须保持默认 `false`）**：渲染到新文件名 `out/<合成名>_<日期>.mp4`（注意 `remotion.config.ts` 的 `setOverwriteOutput(true)`）。
 3. **成片强制复测**：
    ```powershell
-   python .agents/skills/music-graphic-video/scripts/audio_probe.py out/<合成名>_<日期>.mp4 --master
+   python <SKILL_DIR>/scripts/audio_probe.py out/<合成名>_<日期>.mp4 --master
    ```
    须同时通过 **`True Peak ≤ -1.0 dBTP`（永不豁免）** 与**音视频时长差 ≤ 1 帧**；再用 `ffprobe` 核对分辨率/帧率/时长。交付成片与复测摘要，分镜改名为最终版。
 

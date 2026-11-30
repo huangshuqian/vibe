@@ -9,7 +9,7 @@ description: 100% 免费、零 API Key、只用 CC0 的多源实录音效检索�
 
 > **授权口径**：只用 CC0。PDM（公共领域标记）须人工打开来源页核实后才能入库；CC-BY、BY-NC、Sampling+、MIT 及其他许可证一律不用。
 
-> **与 `music-graphic-video` 协同约定**：下载到临时目录后，统一交给 `music-graphic-video/scripts/prep_sfx.py` 做 `-6.0 dBFS` / 48 kHz 立体声 WAV 归一化入库，遵守 `True Peak ≤ -1.0 dBTP` 混音底线。
+> **与 `music-graphic-video` 协同约定**：下载到临时目录后，统一交给 `<SKILL_DIR>/../music-graphic-video/scripts/prep_sfx.py` 做 `-6.0 dBFS` / 48 kHz 立体声 WAV 归一化入库，遵守 `True Peak ≤ -1.0 dBTP` 混音底线。
 
 ---
 
@@ -29,25 +29,27 @@ description: 100% 免费、零 API Key、只用 CC0 的多源实录音效检索�
 
 ## 二、常用单行命令（兼容 Windows PowerShell）
 
+命令里的 `<SKILL_DIR>` 指本 SKILL.md 所在目录，按实际安装位置替换（例如 `.agents/skills/sound`）；同级 skill 写作 `<SKILL_DIR>/../<skill 名>`。脚本按自身位置定位内置素材与索引，不依赖安装路径或当前工作目录。
+
 ```powershell
 # 1. 一键多源联合搜索（同时查本地核心包 + wyzowl 320 影院音 + Freesound + Openverse）
-python .agents/skills/sound/scripts/sfx.py search "whoosh transition"
+python <SKILL_DIR>/scripts/sfx.py search "whoosh transition"
 
 # 2. 仅查离线精选库（0 网络延迟，秒出结果）
-python .agents/skills/sound/scripts/sfx.py kit
-python .agents/skills/sound/scripts/sfx.py wyzowl "impact soft"
-python .agents/skills/sound/scripts/sfx.py search "paper turn" --offline
+python <SKILL_DIR>/scripts/sfx.py kit
+python <SKILL_DIR>/scripts/sfx.py wyzowl "impact soft"
+python <SKILL_DIR>/scripts/sfx.py search "paper turn" --offline
 
 # 3. 专项深挖生活拟音 / 环境音（加 --urls 输出试听链接）
-python .agents/skills/sound/scripts/sfx.py freesound "clock ticking" -n 8 --urls
-python .agents/skills/sound/scripts/sfx.py openverse "fireplace crackle" -n 8
-python .agents/skills/sound/scripts/sfx.py archive "rain city night" -n 6
+python <SKILL_DIR>/scripts/sfx.py freesound "clock ticking" -n 8 --urls
+python <SKILL_DIR>/scripts/sfx.py openverse "fireplace crackle" -n 8
+python <SKILL_DIR>/scripts/sfx.py archive "rain city night" -n 6
 
-# 4. 并行下载任意前缀音源，并自动生成/合并版权台账 CSV
-python .agents/skills/sound/scripts/sfx.py get downloads/sfx kit:whoosh wz:whoosh-fast-hard fs:123456 --credits downloads/sfx/sfx-credits.csv
+# 4. 并行下载任意前缀音源，并合并写入版权台账 CSV（与 prep_sfx.py 同一套列，按 file 合并，不丢已有行和列）
+python <SKILL_DIR>/scripts/sfx.py get downloads/sfx kit:whoosh wz:whoosh-fast-hard fs:123456 --credits downloads/sfx/sfx-credits.csv
 
 # 5. 下载后必跑 FFmpeg 声学体检（核查真实时长、前导静音、有效尾音、峰值与 LUFS）
-python .agents/skills/sound/scripts/sfx.py inspect downloads/sfx/*.wav downloads/sfx/*.ogg downloads/sfx/*.mp3
+python <SKILL_DIR>/scripts/sfx.py inspect downloads/sfx/*.wav downloads/sfx/*.ogg downloads/sfx/*.mp3
 ```
 
 ---

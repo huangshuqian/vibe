@@ -10,5 +10,5 @@
 运行自测：
 
 ```powershell
-python .agents/skills/sound/scripts/sfx.py --selftest
+python <SKILL_DIR>/scripts/sfx.py --selftest   # <SKILL_DIR> = 本 skill 目录，按实际安装位置替换
 ```

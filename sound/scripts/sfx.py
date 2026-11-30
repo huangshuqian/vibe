@@ -456,24 +456,51 @@ def _resolve_archive_audio(ident: str) -> tuple[str, str]:
 # Download / Copy (`get`) + Automatic Credits CSV
 # ---------------------------------------------------------------------------
 
-def _append_credits(csv_path: Path, entries: list[dict]) -> None:
+# sfx-credits.csv 统一列（与 music-graphic-video/scripts/prep_sfx.py 的 CREDITS_COLS 保持一致）。
+# sfx.py 写“下载台账”（通常在 downloads/sfx/），prep_sfx.py 写“入库台账”（public/<slug>/sfx/）；
+# 两者都按 file 列合并写入，即使指向同一个 CSV 也不会互相丢行丢列。
+CREDITS_COLS = ["name", "file", "duration", "peak_dbfs", "license", "source_url", "author", "title", "key", "src", "note"]
+
+
+def _credit_key(row: dict) -> str:
+    return (row.get("file") or "").strip() or (row.get("name") or "").strip()
+
+
+def merge_credits(csv_path: Path, entries: list[dict]) -> None:
+    """按 file 列合并写入：保留已有行与未知列，同一文件只用新条目的非空值覆盖。"""
     if not entries:
         return
+    csv_path = Path(csv_path)
     csv_path.parent.mkdir(parents=True, exist_ok=True)
-    existing = {}
-    fields = ["file", "key", "title", "license", "author", "source_url"]
+    rows: list[dict] = []
+    fields = list(CREDITS_COLS)
     if csv_path.is_file():
-        with csv_path.open("r", encoding="utf-8", newline="") as fh:
-            for row in csv.DictReader(fh):
-                if row.get("file"):
-                    existing[row["file"]] = row
+        with csv_path.open("r", encoding="utf-8-sig", newline="") as fh:
+            reader = csv.DictReader(fh)
+            for col in reader.fieldnames or []:
+                if col and col not in fields:
+                    fields.append(col)
+            rows = [{k: v for k, v in r.items() if k} for r in reader]
+    index = {_credit_key(r): i for i, r in enumerate(rows) if _credit_key(r)}
     for e in entries:
-        existing[e["file"]] = e
+        for col in e:
+            if col and col not in fields:
+                fields.append(col)
+        k = _credit_key(e)
+        if k and k in index:
+            target = rows[index[k]]
+            for col, val in e.items():
+                if val not in (None, ""):
+                    target[col] = val
+        else:
+            rows.append(dict(e))
+            if k:
+                index[k] = len(rows) - 1
     with csv_path.open("w", encoding="utf-8", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=fields)
         w.writeheader()
-        for k in sorted(existing):
-            w.writerow({f: existing[k].get(f, "") for f in fields})
+        for r in rows:
+            w.writerow({f: r.get(f) or "" for f in fields})
 
 
 def cmd_get(a) -> int:
@@ -518,12 +545,15 @@ def cmd_get(a) -> int:
         else:
             note = f"非 CC0（{lic}），不可入库"
         credit_row = {
+            "name": dst.stem,
             "file": dst.name,
             "key": key,
             "title": r.get("title", ""),
             "license": lic,
             "author": r.get("author", ""),
             "source_url": r.get("source_url", r.get("url", "")),
+            "src": r.get("url", ""),
+            "note": note or "",
         }
         return key, dst, note, credit_row
 
@@ -545,8 +575,8 @@ def cmd_get(a) -> int:
                 print(f"{dst.name}  [{note}]" if note else dst.name)
 
     if a.credits and credit_rows:
-        _append_credits(Path(a.credits), credit_rows)
-        print(f"Updated credits: {a.credits}")
+        merge_credits(Path(a.credits), credit_rows)
+        print(f"Updated credits (merged): {a.credits}")
     return 1 if failed else 0
 
 
@@ -654,6 +684,24 @@ def selftest() -> int:
 
         info = inspect_file(out_dir / "kit_whoosh.ogg")
         checks.append(("FFmpeg inspect measures duration & peak", info["dur_s"] > 0.05 and info["peak_dbfs"] is not None))
+
+        # 与 prep_sfx.py 共用同一个 sfx-credits.csv 时不丢列：先写一行 prep_sfx 风格记录，再 get 进同一文件
+        shared = Path(tmp) / "shared"
+        shared.mkdir()
+        shared_csv = shared / "sfx-credits.csv"
+        shared_csv.write_text(
+            "name,file,duration,peak_dbfs,license,source_url,author,src,note\n"
+            "sfx_marker,sfx_marker.wav,0.320,-6.0,CC0,https://freesound.org/s/428338/,fs,archived,粗记号笔扫纸\n",
+            encoding="utf-8",
+        )
+        rc2 = cmd_get(argparse.Namespace(out_dir=str(shared), keys=["kit:whoosh"], credits=str(shared_csv)))
+        with shared_csv.open("r", encoding="utf-8", newline="") as fh:
+            merged = {r["file"]: r for r in csv.DictReader(fh)}
+        old = merged.get("sfx_marker.wav", {})
+        checks.append(("Shared sfx-credits.csv keeps prep_sfx columns (duration/peak/src/note)",
+                       rc2 == 0 and set(merged) == {"sfx_marker.wav", "kit_whoosh.ogg"}
+                       and old.get("duration") == "0.320" and old.get("peak_dbfs") == "-6.0"
+                       and old.get("note") == "粗记号笔扫纸" and merged["kit_whoosh.ogg"].get("key") == "kit:whoosh"))
 
     checks.append(("Openverse PDM stays PDM (never relabelled CC0)",
                    openverse_license("pdm") == "PDM" and openverse_license("cc0") == "CC0"

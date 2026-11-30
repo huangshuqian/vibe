@@ -1,13 +1,13 @@
 # 音频参考
 
-阶段 1（音频体检与衔接方案）、阶段 2/3（拍点映射与音效处理）、阶段 4（成片复测）用到的细节。命令均在仓库根目录用单行 `python` 执行（跨仓库使用时按目标仓库 `README.md` 调整路径）。
+阶段 1（音频体检与衔接方案）、阶段 2/3（拍点映射与音效处理）、阶段 4（成片复测）用到的细节。命令均在仓库根目录用单行 `python` 执行（跨仓库使用时按目标仓库 `README.md` 调整路径）；`<SKILL_DIR>` 指 `music-graphic-video` skill 目录，约定见 SKILL.md。
 
 ---
 
 ## 1. 读 `audio_probe.py` 的报告与 JSON
 
 ```powershell
-python .agents/skills/music-graphic-video/scripts/audio_probe.py music/A.mp3 music/B.mp3 --target 60 --fps 30 --out storyboard/<合成名>/bgm_probe.md --json storyboard/<合成名>/bgm_probe.json
+python <SKILL_DIR>/scripts/audio_probe.py music/A.mp3 music/B.mp3 --target 60 --fps 30 --out storyboard/<合成名>/bgm_probe.md --json storyboard/<合成名>/bgm_probe.json
 ```
 
 脚本会自动创建 `--out` 与 `--json` 的父目录；单曲模式只传 1 个音频文件即可。
@@ -74,10 +74,10 @@ export const Bgm: React.FC = () => {
 
 ```powershell
 # 阶段 2：按 bgm_probe.json 的 plan.remotion 参数导出合成时间轴绝对帧表
-python .agents/skills/music-graphic-video/scripts/check_beats.py --probe storyboard/<合成名>/bgm_probe.json --track A:from=0,trim=2,dur=3414 --track B:from=3390,trim=4,dur=4074 --fps 30 --emit-beat-map storyboard/<合成名>/beat_map.json
+python <SKILL_DIR>/scripts/check_beats.py --probe storyboard/<合成名>/bgm_probe.json --track A:from=0,trim=2,dur=3414 --track B:from=3390,trim=4,dur=4074 --fps 30 --emit-beat-map storyboard/<合成名>/beat_map.json
 
 # 阶段 3：导出 beatTimeline.ts，并校验 timeline_manifest.json
-python .agents/skills/music-graphic-video/scripts/check_beats.py --probe storyboard/<合成名>/bgm_probe.json --manifest src/compositions/<slug>/timeline_manifest.json --emit-ts src/compositions/<slug>/beatTimeline.ts --out storyboard/<合成名>/beat_audit.md
+python <SKILL_DIR>/scripts/check_beats.py --probe storyboard/<合成名>/bgm_probe.json --manifest src/compositions/<slug>/timeline_manifest.json --emit-ts src/compositions/<slug>/beatTimeline.ts --out storyboard/<合成名>/beat_audit.md
 ```
 
 - **换算公式**：`compFrame = track.from + round(t * fps) - track.trimBefore`；双曲交叉淡化重叠段以新接管的音轨 B 为拍点归属。
@@ -102,8 +102,8 @@ python .agents/skills/music-graphic-video/scripts/check_beats.py --probe storybo
 ### 三类合法音源获取与入库规范
 
 1. **常驻本地 CC0 触觉池（手稿预设配套，直通复用防劣化）**：
-   - `.agents/skills/music-graphic-video/assets/sfx/` 已存放 5 枚归一化至 `-6 dBFS` 的 CC0 成品 WAV（`sfx_marker` / `sfx_pen_scratch` / `sfx_paper_snap` / `sfx_stamp_thud` / `sfx_typewriter`）。
-   - **禁止二次走裁剪/淡出**！复用时在 `sfx.csv` 把对应行设为 `passthrough=true`（或直接对 `tactile-sfx-manifest.csv` 跑 `prep_sfx.py`），脚本会零劣化直通复制、实测时长与峰值，并合并写入 `sfx-credits.csv`。
+   - `<SKILL_DIR>/assets/sfx/` 已存放 5 枚归一化至 `-6 dBFS` 的 CC0 成品 WAV（`sfx_marker` / `sfx_pen_scratch` / `sfx_paper_snap` / `sfx_stamp_thud` / `sfx_typewriter`）。
+   - **禁止二次走裁剪/淡出**！复用时在 `sfx.csv` 里把 `src` 写成 `skill:assets/sfx/<文件名>.wav`（按脚本位置解析，不依赖安装路径）并设 `passthrough=true`（或直接对 `tactile-sfx-manifest.csv` 跑 `prep_sfx.py`），脚本会零劣化直通复制、实测时长与峰值，并合并写入 `sfx-credits.csv`。
 2. **`@remotion/sfx` 中的 CC0 音效（HTTPS 离线缓存）**：
    - `@remotion/sfx` 包只导出 `https://remotion.media/*.wav` 远程 URL 字符串，不内置本地音频。包代码是 MIT，**但 MIT 不覆盖音频本身**：[Remotion 文档](https://www.remotion.dev/docs/sfx)要求逐个查看每个音效页面的授权。
    - 截至 2026-11-30，32 个音效里只有下表 7 个是 CC0。`sfx.csv` 里 `license` 填 `CC0`，`source_url` 填原始出处（不是 remotion.media 地址）：
@@ -131,11 +131,13 @@ python .agents/skills/music-graphic-video/scripts/check_beats.py --probe storybo
 
 ```powershell
 # 批量处理（同时支持本地文件、passthrough=true 常驻池直通、https:// 远程样本）
-python .agents/skills/music-graphic-video/scripts/prep_sfx.py --manifest storyboard/<合成名>/sfx.csv --out-dir public/<slug>/sfx
+python <SKILL_DIR>/scripts/prep_sfx.py --manifest storyboard/<合成名>/sfx.csv --out-dir public/<slug>/sfx
 
 # 单文件补充处理并同步更新 sfx-credits.csv
-python .agents/skills/music-graphic-video/scripts/prep_sfx.py downloads/hit.wav -o public/<slug>/sfx/sfx_boom.wav --max 0.80 --license CC0 --source https://freesound.org/s/222517/ --credits public/<slug>/sfx/sfx-credits.csv
+python <SKILL_DIR>/scripts/prep_sfx.py downloads/hit.wav -o public/<slug>/sfx/sfx_boom.wav --max 0.80 --license CC0 --source https://freesound.org/s/222517/ --credits public/<slug>/sfx/sfx-credits.csv
 ```
+
+`sfx-credits.csv` 统一列为 `name,file,duration,peak_dbfs,license,source_url,author,title,key,src,note`。`prep_sfx.py`（入库台账）与 `sound` skill 的 `sfx.py get --credits`（下载台账）都按 `file` 列合并写入：已有行和未知列保留，同一文件只用新的非空值覆盖，指向同一个 CSV 也不会丢列。
 
 各类动作参考长度：打字机/点击 `0.12–0.20 s`，记号笔/划线 `0.25–0.35 s`，便签/翻页 `0.30–0.50 s`，印章 `0.30–0.45 s`，重转场/Boom `0.50–0.85 s`。
 
@@ -153,7 +155,7 @@ python .agents/skills/music-graphic-video/scripts/prep_sfx.py downloads/hit.wav 
 ## 6. 成片复测（阶段 4）
 
 ```powershell
-python .agents/skills/music-graphic-video/scripts/audio_probe.py out/<合成名>_<日期>.mp4 --master
+python <SKILL_DIR>/scripts/audio_probe.py out/<合成名>_<日期>.mp4 --master
 ```
 
 - **硬门禁（任一失败即返回非 0）**：`True Peak ≤ -1.0 dBTP` **且**音视频时长差 `≤ 1 帧`。
